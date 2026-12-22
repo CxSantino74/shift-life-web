@@ -80,11 +80,11 @@ function home(){
  ${prev===2?'<div>Nacht vom Vortag bis 05:00 Uhr</div>':''}
  ${holiday(d)?'<div>★ '+holiday(d)+'</div>':''}
  ${x.note?'<p>'+esc(x.note)+'</p>':''}</article>
- <section class=training><h2>Training · ${d===today()?'Heute':de(d)}</h2>${advice(d)}<small>Nach Schichtplan · ohne Schlafdaten der Watch</small></section>
+ <section class=training><h2>Training · ${d===today()?'Heute':de(d)}</h2>${advice(d)}<small>${x.sleep?'Schlaf · '+esc(x.sleep)+' h · '+(+x.sleep<6?'Erholung empfohlen':'Plan nach Schicht'):'Nach Schichtplan · keine Schlafdaten'}${x.steps?' · '+esc(x.steps)+' Schritte':''}${x.pulse?' · Ruhepuls '+esc(x.pulse)+' bpm':''}</small></section>
  <button class="primary edit" onclick="go(1);$('#status').scrollIntoView({block:'center'})">Termin, Urlaub oder Krankheit</button>
  <details class=extras><summary>Mehr · Lohn, Apple Health und Dieter</summary>
  ${tile(1,'Mein Lohn','PDF öffnen und Lohn prüfen','go(3)')}
- ${tile(2,'Apple Health','Watch nicht verbunden','go(2)')}
+ ${tile(2,'Apple Health','Schlaf und Schritte importieren','go(2)')}
  ${tile(3,'Dieter fragen','Freie Tage und Training','go(4)')}</details>`
 }
 function calendar(){
@@ -114,6 +114,7 @@ function advice(d){
  let k=kind(d)
  if(k===5)return 'Ruhetag. Erholung geht vor.'
  if(+entry(d).sleep>0&&+entry(d).sleep<6)return 'Wenig Schlaf eingetragen. Wenn es dir gut geht, nur locker spazieren.'
+ if(+entry(d).sleep>=6&&+entry(d).sleep<7)return 'Heute etwas ruhiger angehen. Wenn du dich erholt fühlst, 15 Minuten locker gehen.'
  if(kind(add(d,-1))===2)return 'Nach dem Nachtdienst zuerst schlafen. Später bei guter Erholung 10 Minuten locker gehen.'
  if(k===0)return 'Nach Feierabend ab 13 Uhr · 15 Minuten locker gehen und 5 Minuten dehnen.'
  if(k===1)return 'Vormittags vor dem Dienst · 20 Minuten Kraft. Zwei lockere Runden mit je 8 Kniebeugen, 8 Wandliegestützen und 8 Hüftbrücken. Pausen nach Bedarf.'
@@ -144,7 +145,7 @@ function reply(i){
  $('#answer').textContent=[de(d)+' · '+names[kind(d)]+' '+(times[kind(d)]||''),work(z)||kind(z)===5?'Kein freier Tag gefunden':de(z)+' · '+names[kind(z)]+(kind(add(z,-1))===2?' ab 05 Uhr':''),advice(d)][i]
 }
 function settings(){
- return `<section>Version 4 · Erste Frühschicht · ${de(db.anchor)}<p>Europe/Berlin · NRW</p>${button('Jetzt sperren','location.reload()')}</section><section><h2>Datenschutz</h2>${privacy}${button('Verschlüsselte Sicherung speichern',"download('ShiftLife-'+today()+'.json',snapshot)")}<small>Zum Einlesen zuerst sperren, dann „Sicherung wiederherstellen“ wählen. Datei und Passwort getrennt aufbewahren.</small></section>`
+ return `<section>Version 5 · Erste Frühschicht · ${de(db.anchor)}<p>Europe/Berlin · NRW</p>${button('Jetzt sperren','location.reload()')}</section><section><h2>Datenschutz</h2>${privacy}${button('Verschlüsselte Sicherung speichern',"download('ShiftLife-'+today()+'.json',snapshot)")}<small>Zum Einlesen zuerst sperren, dann „Sicherung wiederherstellen“ wählen. Datei und Passwort getrennt aufbewahren.</small></section>`
 }
 gate()
 if(location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('./sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})

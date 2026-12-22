@@ -1,17 +1,96 @@
 let pending={}
 const originalGo=go
 go=function(i){
- pending={}
+ job?.terminate();choices=[];pending={}
  originalGo(i)
 }
 const previous=(map,d)=>Object.keys(map).filter(k=>k<=d).sort().pop()
 const oldMoney=money
+let job,choices=[],receipt=''
+const measures={sleep:'Schlaf (h)',steps:'Schritte',pulse:'Ruhepuls (bpm)'}
+function amounts(x){
+ return [x.sleep!=null?esc(x.sleep)+' h Schlaf':'',x.steps!=null?esc(x.steps)+' Schritte':'',x.pulse!=null?esc(x.pulse)+' bpm':''].filter(Boolean).join(' · ')
+}
 health=function(){
  let history=Object.keys(db.days).filter(z=>['steps','pulse','sleep','sport','food'].some(k=>entry(z)[k])).sort().reverse()
- let archive=history.length?`<section><details><summary>Frühere Einträge</summary>${history.map(z=>`<p>${esc(de(z))} · ${esc(entry(z).steps)||'–'} Schritte · ${esc(entry(z).sleep)||'–'} h · ${esc(entry(z).pulse)||'–'} bpm · ${esc(entry(z).sport)} ${esc(entry(z).food)}</p>`).join('')}</details></section>`:''
-
- return `<article><small>APPLE WATCH</small><h2>Nicht verbunden</h2>Diese Web-App hat keinen Zugriff auf die Sensorwerte deiner Watch und auf Apple Health.</article>
- <section><h2>Wo sehe ich meine Schritte?</h2>Öffne auf dem iPhone die App „Health“ und suche nach „Schritte“. Dort werden deine Daten von iPhone und Watch zusammengeführt.<p>Für automatische Übernahme in Shift Life ist eine native iPhone-App mit HealthKit erforderlich. Hier gibt es keine Berechtigung, die du dafür einschalten kannst.</p></section>${archive}`
+ let archive=history.length?`<section><details><summary>Gespeicherte Tage (${history.length})</summary>${history.map(z=>`<p><b>${esc(de(z))}</b> · ${amounts(entry(z))} ${esc(entry(z).sport)} ${esc(entry(z).food)}</p>`).join('')}</details></section>`:''
+ return `<article><small>HEALTH & FITNESS · LOKALER IMPORT</small><h2>${receipt||'Schlaf, Schritte und Ruhepuls'}</h2>${history.length?'Letzter Tag · '+esc(de(history[0]))+'<br>'+amounts(entry(history[0])):'Du entscheidest vor dem Speichern, welche Werte übernommen werden.'}</article>
+ <section><h2>Apple Health importieren</h2>In Health auf dein Profilbild tippen, „Alle Gesundheitsdaten exportieren“ wählen und die ZIP unter „Auf meinem iPhone“ sichern.
+ <label class=picker>ZIP oder XML auswählen<input type=file accept=".zip,.xml,application/zip,text/xml,application/xml" onchange="if(this.files.length)readHealth(this.files[0]);this.value=''"></label>
+ <small>Letzte 90 Tage. Kein Upload und keine automatische Verbindung. Die Originaldatei bleibt bei dir. Sie enthält sensible Daten.</small></section>
+ <section><details><summary>Screenshot mit iPhone-Livetext</summary>Öffne in Fotos einen Screenshot eines einzelnen Tages. Markiere mit Livetext die Werte samt Überschriften und kopiere sie. Die Apple-Zwischenablage kann auf weitere Geräte synchronisieren.
+ <textarea id=clip aria-label="Kopierten Text einfügen" placeholder="Hier Text einfügen" autocorrect=off spellcheck=false></textarea>
+ ${field('Tag des Screenshots','shotDay',today(),'date','max="'+today()+'"')}
+ ${button('Text prüfen','readShot()')}</details></section>
+ <div id=healthResult role=status></div>${archive}
+ <section><details><summary>Wie wirkt sich Schlaf aus?</summary>Bei weniger als 6 Stunden schlägt der Plan Erholung vor. Zwischen 6 und 7 Stunden empfiehlt er leichte Bewegung. Sonst gilt der Schichtplan. Das sind einfache Orientierungswerte, keine medizinische Bewertung. Bei Müdigkeit pausieren.</details></section>`
+}
+function resetReview(){
+ job?.terminate();choices=[];receipt=''
+ let out=$('#healthResult');out.innerHTML='';return out
+}
+function readHealth(file){
+ let out=resetReview()
+ job=new Worker('./watch.js?v=5')
+ out.innerHTML='<section>Export wird gelesen …</section>'
+ out.scrollIntoView({block:'center'})
+ job.onerror=()=>out.textContent='Export nicht lesbar. Bitte erneut online öffnen und die Health-XML auswählen.'
+ job.onmessage=({data})=>{
+ if(data.progress!=null){out.firstChild.textContent='Lese Export … '+data.progress+' %';return}
+ job.terminate()
+ choices=data.sources||[]
+ if(!choices.length){out.textContent='Keine passenden Werte gefunden. Prüfe den Zeitraum oder entpacke die ZIP und wähle die große Health-XML.';return}
+ choices.sort((a,b)=>Number(/watch/i.test(b[0]))-Number(/watch/i.test(a[0])))
+ out.innerHTML=`<section><label>Quelle auswählen<select id=source onchange="previewHealth()">${choices.map(([s],i)=>`<option value="${i}">${esc(s)}</option>`).join('')}</select></label><div id=review></div></section>`
+ previewHealth()
+ }
+ job.postMessage({file,start:add(today(),-89),until:today()})
+}
+function previewHealth(){
+ let obj=choices[+val('source')][1],list=Object.keys(obj).filter(d=>Object.keys(obj[d]).length).sort().reverse()
+ $('#review').innerHTML=`<h2>${list.length} Tage gefunden</h2><p>${de(list[0])} · ${amounts(obj[list[0]])}</p>
+ <small>Nur eine Quelle je Import. Schlafphasen mit höchstens 90 Minuten Abstand zählen zum Aufwachtag. Schritte und letzter Ruhepuls nach Enddatum. Abweichungen von Health sind möglich.</small>
+ <details><summary>Alle Werte prüfen</summary>${list.map(d=>`<p>${de(d)} · ${amounts(obj[d])}</p>`).join('')}</details>
+ <label>Bei vorhandenen Werten<select id=mode><option value=keep>Nur fehlende ergänzen</option><option value=replace>Abweichende ersetzen</option></select></label>
+ ${button('Geprüfte Daten speichern','mergeHealth()')}<button onclick="go(2)">Abbrechen</button>`
+}
+function readShot(){
+ let text=val('clip').replace(/\u00a0/g,' '),d=val('shotDay')
+ if(!d||d>today())return alert('Datum prüfen.')
+ let out=resetReview()
+ let one=re=>{let m=[...text.matchAll(re)];return m.length===1?m[0]:null}
+ let steps=one(/(?:Schritte|Steps)\s*:?\s*(\d{1,3}(?:[. ]\d{3})+|\d+)(?![\d,])/gi)||one(/(\d{1,3}(?:[. ]\d{3})+|\d+)\s*(?:Schritte|Steps)\b/gi)
+ let pulse=one(/(?:Ruhepuls|Ruheherzfrequenz|Resting Heart Rate)\s*:?\s*(\d{2,3})\b/gi)
+ let sleep=one(/(?:Schlafdauer|Schlafzeit|Zeit im Schlaf|Schlaf|Time Asleep)\s*:?\s*(\d{1,2})\s*(?:Std\.?|h)(?:\s*(\d{1,2})\s*Min)?/gi)
+ let x={steps:steps?+steps[1].replace(/[. ]/g,''):'',pulse:pulse?.[1]||'',sleep:sleep?Math.round((+sleep[1]+Number(sleep[2]||0)/60)*10)/10:''}
+ out.innerHTML=`<section><h2>${de(d)} · Bitte prüfen</h2>Die Texterkennung kann sich irren. Leere Felder bleiben unverändert. Bestätigte Werte ersetzen frühere Angaben für diesen Tag.
+ ${Object.entries(measures).map(([k,t])=>field(t,k,x[k],'number',k==='sleep'?'step="0.1"':'')).join('')}
+ ${button('Tag übernehmen',"mergeHealth('"+d+"')")}<button onclick="go(2)">Abbrechen</button></section>`
+ out.scrollIntoView({block:'center'})
+}
+async function mergeHealth(day){
+ let obj,replace
+ if(day){
+ let x={}
+ for(let k in measures)if(val(k)!==''){
+ let v=+val(k)
+ if(v<(k==='steps'?0:0.1)||v>({sleep:24,steps:200000,pulse:299})[k]||!$('#'+k).checkValidity())return alert('Bitte '+measures[k]+' prüfen.')
+ x[k]=v
+ }
+ if(!Object.keys(x).length)return alert('Kein Wert erkannt. Bitte die Beschriftung mitkopieren.')
+ obj={[day]:x};replace=true
+ }else{obj=choices[+val('source')][1];replace=val('mode')==='replace'}
+ let edits=[]
+ for(let [d,x] of Object.entries(obj))for(let [k,v] of Object.entries(x)){
+ if((replace||!entry(d)[k])&&entry(d)[k]!==String(v))edits.push([d,k,v])
+ }
+ if(!edits.length)return alert('Keine neuen Werte. Bereits gespeicherte Werte bleiben erhalten.')
+ if(edits.some(([d,k])=>entry(d)[k])&&!confirm('Bereits gespeicherte Werte durch die geprüften Angaben ersetzen?'))return
+ for(let [d,k,v] of edits)(db.days[d]??={})[k]=String(v)
+ receipt=edits.length===1?'1 Wert gespeichert':edits.length+' Werte gespeichert'
+ date=day||edits.map(e=>e[0]).sort().pop()
+ await save()
+ receipt=''
 }
 const labels={net:'Netto',paid:'Auszahlung',bruto:'Gesamtbrutto',hour:'Stundenlohn'}
 function extract(text){
