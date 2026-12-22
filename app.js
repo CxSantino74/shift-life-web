@@ -38,7 +38,7 @@ async function unlock(file){
 function download(name,data){
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
-const colors=['#ffc632','#ff8a36','#ae83ff','#50aaff','#2bc486','#fa6069','#62cacc'],entry=d=>db.days[d]||{},kind=d=>entry(d).k||base(d),work=d=>kind(d)<3,dot=k=>`<i class=dot style="--c:${colors[k]}"></i>`,label=d=>dot(kind(d))+names[kind(d)]+' '+(times[kind(d)]||''),month=d=>d.slice(0,7),first=d=>month(d)+'-01',days=d=>Array.from({length:new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7),0)).getUTCDate()},(_,i)=>add(first(d),i))
+const colors=['#b3ed94','#ff7878','#80bfff','#ffe474','#ff9bd5','#d7c3ef','#62cacc'],entry=d=>db.days[d]||{},kind=d=>entry(d).k||base(d),work=d=>kind(d)<3,dot=k=>`<i class=dot style="--c:${colors[k]}"></i>`,label=d=>dot(kind(d))+names[kind(d)]+' '+(times[kind(d)]||''),month=d=>d.slice(0,7),first=d=>month(d)+'-01',days=d=>Array.from({length:new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7),0)).getUTCDate()},(_,i)=>add(first(d),i))
 function active(){
  for(let d of [add(today(),-1),today()])if(work(d)){let [a,b]=bounds(d,kind(d));if(a<=Date.now()&&Date.now()<b)return d}
 }
@@ -73,7 +73,7 @@ function monthView(i){
 function home(){
  let d=date,k=kind(d),prev=kind(add(d,-1)),x=entry(d)
  let title=new Date(d).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})
- return `${monthView(0)}
+ return `${db.profile?.regular?'':profileInput()}${monthView(0)}
  <article class="sky ${k===2?'night':''}">
  <div class=land aria-hidden=true><i></i></div><div class=strip>${title}</div>
  <h1>${names[k]}</h1><strong>${times[k]||'Kein Schichtbeginn'}</strong>
@@ -140,7 +140,7 @@ function reply(i){
  $('#answer').textContent=[de(d)+' · '+names[kind(d)]+' '+(times[kind(d)]||''),work(z)||kind(z)===5?'Kein freier Tag gefunden':de(z)+' · '+names[kind(z)]+(kind(add(z,-1))===2?' ab 05 Uhr':''),advice(d)][i]
 }
 function settings(){
- return `${profileInput()}<section>Version 9 · Erste Frühschicht · ${de(db.anchor)}<p>Europe/Berlin · NRW</p>${button('Jetzt sperren','location.reload()')}</section><section><h2>Datenschutz</h2>${privacy}${button('Verschlüsselte Sicherung speichern',"download('ShiftLife-'+today()+'.json',snapshot)")}<small>Zum Einlesen zuerst sperren, dann „Sicherung wiederherstellen“ wählen. Datei und Passwort getrennt aufbewahren.</small></section>`
+ return `${profileInput()}<section>Version 10 · Erste Frühschicht · ${de(db.anchor)}<p>Europe/Berlin · NRW</p>${button('Jetzt sperren','location.reload()')}</section><section><h2>Datenschutz</h2>${privacy}${button('Verschlüsselte Sicherung speichern',"download('ShiftLife-'+today()+'.json',snapshot)")}<small>Zum Einlesen zuerst sperren, dann „Sicherung wiederherstellen“ wählen. Datei und Passwort getrennt aufbewahren.</small></section>`
 }
 if(location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('./sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})
 

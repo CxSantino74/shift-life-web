@@ -43,7 +43,7 @@ label,small{font-size:1rem}input,select{min-height:52px}summary{padding:13px 0}
 .grid .day{position:relative;min-height:54px;font-size:1.08rem;line-height:1.25;color:#172734;border-radius:11px;font-weight:750}
 .day span{display:block;font-size:clamp(.65rem,2.95vw,.9rem);font-weight:600;letter-spacing:-.035em;margin-top:3px}
 .day sup{position:absolute;right:2px;top:2px;font-size:.57rem}
-.s0{background:#ffe68b}.s1{background:#ffbb83}.s2{background:#d6beff}.s3{background:#c9e6ff}.s4{background:#a7ebc7}.s5{background:#ffb6bc}.s6{background:#93e5df}
+.s0{background:#b3ed94}.s1{background:#ff7878}.s2{background:#80bfff}.s3{background:#ffe474}.s4{background:#ff9bd5}.s5{background:#d7c3ef}.s6{background:#93e5df}
 .day.pick{outline:2px solid var(--ink);outline-offset:0}
 .now span{text-decoration:underline;text-underline-offset:2px}
 .key small,.training small{font-size:.88rem}.monthbox .key button{font-size:1rem}
@@ -83,3 +83,6 @@ label,small{font-size:1rem}input,select{min-height:52px}summary{padding:13px 0}
 #earned .pair b{font-size:clamp(1.2rem,5.4vw,1.65rem)}
 #earned .pair span{font-size:.82rem}
 .balance .pair,.outlook .pair{margin:4px 0}
+.loadProfile{margin:0 0 10px}.loadProfile summary{padding:9px 0}
+#fileStatus{overflow-wrap:anywhere}#importError{font-weight:600}
+.importButton{width:100%;margin:12px 0;background:#00695c;color:white;padding:15px}

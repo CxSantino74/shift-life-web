@@ -1,5 +1,5 @@
-const key='shiftlife-9'
-const shell=['./','index.html','app.js?v=9','style.css?v=9','core.js?v=9','icon.png','imports.js?v=9','watch.js?v=9','fflate.js','pdf.min.mjs','pdf.worker.min.mjs','manifest.json','forecast.js?v=9']
+const key='shiftlife-10'
+const shell=['./','index.html','app.js?v=10','style.css?v=10','core.js?v=10','icon.png','imports.js?v=10','watch.js?v=10','fflate.js','pdf.min.mjs','pdf.worker.min.mjs','manifest.json','forecast.js?v=10']
 self.oninstall=e=>e.waitUntil((async()=>{
  const c=await caches.open(key)
  await c.addAll(shell.map(x=>new Request(new URL(x,self.registration.scope),{cache:'reload'})))
