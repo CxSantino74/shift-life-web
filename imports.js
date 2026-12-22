@@ -31,7 +31,7 @@ function resetReview(){
 }
 function readHealth(file){
  let out=resetReview()
- job=new Worker('./watch.js?v=11')
+ job=new Worker('./watch.js?v=12')
  out.innerHTML='<section>Export wird gelesen …</section>'
  out.scrollIntoView({block:'center'})
  job.onerror=()=>out.textContent='Export nicht lesbar. Bitte erneut online öffnen und die Health-XML auswählen.'

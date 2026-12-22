@@ -1,5 +1,5 @@
-const key='shiftlife-11'
-const shell=['index.html?v=11','app.js?v=11','style.css?v=11','core.js?v=11','icon.png','imports.js?v=11','watch.js?v=11','fflate.js','pdf.min.mjs','pdf.worker.min.mjs','manifest.json','device.js?v=11','forecast.js?v=11']
+const key='shiftlife-12'
+const shell=['index.html?v=12','app.js?v=12','style.css?v=12','core.js?v=12','icon.png','imports.js?v=12','watch.js?v=12','fflate.js','pdf.min.mjs','pdf.worker.min.mjs','manifest.json','device.js?v=12','forecast.js?v=12']
 self.oninstall=e=>e.waitUntil((async()=>{
  const c=await caches.open(key)
  await c.addAll(shell.map(x=>new Request(new URL(x,self.registration.scope),{cache:'reload'})))
@@ -12,7 +12,7 @@ self.onfetch=e=>{
  let c=await caches.open(key)
  if(e.request.mode==='navigate'){
  try{let r=await fetch(e.request,{cache:'no-store'});if(r.ok)return r}catch{}
- return c.match('index.html?v=11')
+ return c.match('index.html?v=12')
  }
  return await c.match(e.request)||fetch(e.request)
  })())

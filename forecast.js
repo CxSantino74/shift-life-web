@@ -9,7 +9,7 @@ function projection(m){
  let base=factor===1?original.base:cents(table*p.hours/p.normal)
  let shift=factor===1?original.shift:cents(base*Math.round(original.shift/original.base*10000)/10000)
  let wage=cents(base+shift)
- let units={night:0,sunday:0,holiday:0,bath:0},excluded=0
+ let holidays={},units={night:0,sunday:0,holiday:0,bath:0},excluded=0
  let list=days(m+'-01')
  for(let z of [add(list[0],-1),...list]){
  let k=kind(z)
@@ -21,7 +21,7 @@ function projection(m){
  let d=k===2&&j>=3?add(z,1):z
  if(month(d)!==m)continue
  if(k===2)units.night++
- if(holiday(d))units.holiday++
+ if(holiday(d)){units.holiday++;holidays[d]=(holidays[d]||0)+1}
  else if(new Date(d).getUTCDay()===0)units.sunday++
  }
  }
@@ -30,18 +30,29 @@ function projection(m){
  let unit=s?cents(p.samples[s][id]*base/p.samples[s].base):0
  return {id,n:units[id],unit,value:cents(units[id]*unit)}
  })
- return {base,shift,wage,ref,lines,total:cents(wage+lines.reduce((a,x)=>a+x.value,0)),excluded,tax:p.tax[previous(p.tax,m)]||'offen'}
+ return {period:m,holidays,base,shift,wage,ref,lines,total:cents(wage+lines.reduce((a,x)=>a+x.value,0)),excluded,tax:p.tax[previous(p.tax,m)]||'offen'}
 }
 const bonusTitles={night:'Nacht',sunday:'Sonntag',holiday:'Feiertag',bath:'Badezulage'}
-function outlook(m){
+function festive(y){
+ let line=y.lines.find(l=>l.id==='holiday'),q=netModel(y.period).ratio
+ if(!line.n)return ''
+ let dates=Object.entries(y.holidays).map(([z,h])=>de(z).slice(0,6)+' · '+h+' h').join('   /   ')
+ let included=q?cents(line.value*q):null
+ return `<aside class=fest><b>★ Feiertage im Plan · ${line.n} h</b>
+ <div>${dates}</div>
+ <strong>${line.unit?(included?'≈ '+euro(included)+' netto ':'')+'('+euro(line.value)+' brutto)':'Satz fehlt'}</strong>
+ <small>${line.unit?'Im Prognosebetrag enthalten · '+euro(line.unit)+' je Stunde brutto':'Kein Zuschlag angesetzt'}</small>
+ ${q&&line.unit?`<details><summary>Was bleibt davon netto?</summary>Die Schätzung verwendet deine bisherige Nettoquote (Median) auch für diese Stunden. Bliebe der gesamte Feiertagszuschlag ohne Abzüge, ergäben sich rechnerisch ${euro((y.total-line.value)*q+line.value)} netto im Monat. Das ist ein Vergleich, keine Zusage. Steuerfreiheit, Sozialabgaben und Auszahlungsmonat hängen von der Abrechnung ab.</details>`:''}</aside>`
+}
+function outlook(m,compact=false){
  let y=projection(m),p=db.profile
  if(!y)return ''
  let hour=y.base/(p.hours*52/12)
- return `<section class=outlook><small>${esc(p.company)} · ${esc(p.role)} · ${m>=p.end?'Endstufe':'vor Endstufe'} · StKl. ${esc(y.tax)}</small>
- <h2>Netto-Prognose · ${esc(m)}</h2>${amountPair(netModel(m).ratio?cents(y.total*netModel(m).ratio):null,y.total)}${netDetails(m)}
+ return `<section class=outlook>${compact?festive(y):''}<small>${esc(p.company)} · ${esc(p.role)} · ${m>=p.end?'Endstufe':'vor Endstufe'} · StKl. ${esc(y.tax)}</small>
+ ${compact?'':`<h2>Netto-Prognose · ${esc(m)}</h2>${amountPair(netModel(m).ratio?cents(y.total*netModel(m).ratio):null,y.total)}${festive(y)}`}
  <div class=split>${[{value:y.wage},...y.lines].map((x,i)=>`<i style="flex:${x.value};background:${['#139c91','#a388eb','#f6ac54','#ef7281','#70b8ea'][i]}"></i>`).join('')}</div>
  <div class=row>Brutto inkl. Schichtzulage <b>${euro(y.wage)}</b></div><div class=row>Zuschläge brutto <b>+ ${euro(y.total-y.wage)}</b></div>
- <details><summary>Wie wird gerechnet?</summary>
+ <details><summary>Zuschläge und Berechnung</summary>${netDetails(m)}
  <p>Seit ${esc(p.since)} · ${+p.hours} Std./Woche · Endstufe ab ${esc(p.end)}</p>
  Tarifentgelt ${euro(y.base)} · rechnerisch ${euro(hour)}/h bei 52 Wochen/Jahr. Schichtzulage ${euro(y.shift)}.
  ${y.lines.map(x=>`<p>${bonusTitles[x.id]} · ${x.n} ${x.id==='bath'?'Dienste':'Std.'} × ${euro(x.unit)} = ${euro(x.value)}</p>`).join('')}
@@ -98,4 +109,80 @@ function monthAmounts(m,pay){
 function netDetails(m){
  let {n,ratio}=netModel(m)
  return n?`<small>Netto geschätzt mit ${(ratio*100).toFixed(1).replace('.',',')} % vom Brutto · Median aus ${n} Beleg${n===1?'':'en'} der gleichen Steuerklasse. Einmalzahlungen sind ausgeschlossen. Keine exakte Steuerberechnung.</small>`:'<small>Für diese Steuerklasse fehlt ein vergleichbarer Beleg ohne Sonderzahlungen. Bitte das aktualisierte Profil oder eine reguläre Abrechnung laden.</small>'
+}
+
+function widgetPanel(){
+ return `<details><summary>iPhone-Widget einrichten</summary>
+ <small>Optional mit der kostenlosen Basisversion von Scriptable. Das Skript enthält deine erwarteten Nettobeträge für bis zu drei Monate. Die Werte sind auf dem Home-Bildschirm sichtbar. Zwischenablage und Skript können über iCloud synchronisiert werden.</small>
+ <ol><li>Scriptable aus dem App Store installieren.</li><li>Code kopieren. In Scriptable auf + tippen, einfügen und als „Verdienst“ sichern.</li><li>Auf dem Home-Bildschirm ein Scriptable-Widget hinzufügen. Unter „Widget bearbeiten“ das Skript „Verdienst“ wählen.</li></ol>
+ <small>iOS bestimmt die Aktualisierung. Bei Änderungen den Code neu kopieren. Kein Zugriff auf das App-Profil.</small>
+ <button onclick="showScript()">Widget-Code anzeigen</button><div id=widgetCode></div></details>`
+}
+function widgetCodeText(){
+ let d=first(today()),months=[]
+ for(let i=0;i<3;i++){
+ let m=month(d),v=monthAmounts(m,fixedPay(m)),next=first(add(d,32))
+ if(v.net>0){
+ const midnight=z=>{let t=Date.parse(z);return 2*t-Date.parse(berlin(t-10800000).replace(' ','T')+'Z')-10800000}
+ months.push([midnight(d),midnight(next),Math.round(v.net*100)])
+ }
+ d=next
+ }
+ if(!months.length)return ''
+ return `// Shift Life · privates Scriptable-Widget
+const periods=${JSON.stringify(months)}
+const now=Date.now(), row=periods.find(([a,b])=>now>=a&&now<b)
+const w=new ListWidget()
+w.backgroundColor=new Color("#101936")
+w.setPadding(14,14,14,14)
+function line(text,size,color){
+ const t=w.addText(text)
+ t.textColor=new Color(color)
+ t.font=Font.boldSystemFont(size)
+ t.lineLimit=1
+ t.minimumScaleFactor=0.58
+}
+const euros=c=>(c/100).toFixed(2).replace(".",",")+" €"
+line("SHIFT LIFE",11,"#89E9D1")
+w.addSpacer()
+if(row){
+ const [a,b,n]=row
+ line("Netto · anteilig",12,"#C7D6FB")
+ line(euros(n*(now-a)/(b-a)),24,"#FFFFFF")
+ w.addSpacer()
+ line("Monatswert ≈",11,"#C7D6FB")
+ line(euros(n),16,"#89E9D1")
+ line("Stand "+new Date().toTimeString().slice(0,5),10,"#C7D6FB")
+}else line("Code erneuern",14,"#FFFFFF")
+w.refreshAfterDate=new Date(now+900000)
+if(!config.runsInWidget)await w.presentSmall()
+Script.setWidget(w)
+Script.complete()`
+}
+function showScript(){
+ let text=widgetCodeText()
+ $('#widgetCode').innerHTML=text?'<textarea id=scriptText readonly aria-label="Widget-Code"></textarea><button onclick="copyLocal(this,\'scriptText\')">Code kopieren</button>':'Kein Nettowert verfügbar.'
+ if(text)$('#scriptText').value=text
+}
+async function copyLocal(el,id){
+ let t=$('#'+id)
+ try{await navigator.clipboard.writeText(t.value);el.textContent='Kopiert ✓'}
+ catch{t.focus();t.select();el.textContent='Text markieren und kopieren'}
+}
+function chatPanel(){
+ return `<section><h2>Für ChatGPT vorbereiten</h2>
+ <small>Wähle ein Thema und prüfe den Text. Du entscheidest, was du in ChatGPT einfügst. Keine Verbindung zu deinem Konto. Kopierter Text kann über die Zwischenablage synchronisiert werden.</small>
+ <button onclick="makeDraft(false)">Training</button> <button onclick="makeDraft(true)">Lohn</button>
+ <div id=draft></div></section>`
+}
+function makeDraft(pay){
+ let d=val('ask')||today(),m=month(d),text
+ if(pay){
+ let x=projection(m),v=monthAmounts(m,fixedPay(m))
+ text=`Prüfe meine Lohnschätzung für ${m}. Erkläre mir mögliche Abweichungen zur tatsächlichen Auszahlung. Netto: ${v.net?euro(v.net):'offen'}, Brutto: ${v.gross?euro(v.gross):'offen'}. ${x?'Geplante Zuschläge brutto: '+x.lines.map(l=>bonusTitles[l.id]+' '+l.n+' × '+euro(l.unit)).join(', '):''}`
+ }else{
+ text='Plane ein leichtes Training für meine nächste Woche. Achte auf Erholung nach Nachtdiensten. '+Array.from({length:7},(_,i)=>{let z=add(d,i),k=kind(z);return 'Tag '+(i+1)+': '+(k===5?'Ruhetag':names[k])+' '+(times[k]||'')}).join('; ')
+ }
+ $('#draft').innerHTML='<textarea rows=8 id=summaryText aria-label="Vorschau" spellcheck=false></textarea><button onclick="copyLocal(this,\'summaryText\')">Text kopieren</button>'
+ $('#summaryText').value=text
 }

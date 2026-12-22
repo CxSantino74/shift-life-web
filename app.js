@@ -38,14 +38,14 @@ function monthView(i){
  let title=new Date(date).toLocaleDateString('de-DE',{month:'long',year:'numeric',timeZone:'UTC'})
  let t=today()
  return `<section class=monthbox><div class=row><button aria-label="Voriger Monat" onclick="date=first(add(first(date),-1));go(${i})">‹</button><strong>${title}</strong><button aria-label="Nächster Monat" onclick="date=first(add(first(date),32));go(${i})">›</button></div>
- <div class=grid>${['Mo','Di','Mi','Do','Fr','Sa','So'].map(s=>'<small>'+s+'</small>').join('')}${'<i></i>'.repeat((new Date(first(date)).getUTCDay()+6)%7)}${days(date).map(z=>`<button class="day s${kind(z)} ${z===date?'pick':''} ${z===t?'now':''}" aria-pressed="${z===date}" aria-label="${de(z)} ${names[kind(z)]} ${holiday(z)}" onclick="date='${z}';go(${i})">${+z.slice(-2)}<sup>${holiday(z)?'★':entry(z).note?'•':''}</sup><span>${shorts[kind(z)]}</span></button>`).join('')}</div>
+ <div class=grid>${['Mo','Di','Mi','Do','Fr','Sa','So'].map(s=>'<small>'+s+'</small>').join('')}${'<i></i>'.repeat((new Date(first(date)).getUTCDay()+6)%7)}${days(date).map(z=>`<button class="day ${holiday(z)&&work(z)?'festday':''} s${kind(z)} ${z===date?'pick':''} ${z===t?'now':''}" aria-pressed="${z===date}" aria-label="${de(z)} ${names[kind(z)]} ${holiday(z)}" onclick="date='${z}';go(${i})">${+z.slice(-2)}<sup>${holiday(z)?'★':entry(z).note?'•':''}</sup><span>${shorts[kind(z)]}</span></button>`).join('')}</div>
  <div class="row key"><small>★ Feiertag · • Termin</small><button onclick="date=today();go(${i})">Heute</button></div></section>`
 }
 function home(){
  let d=date,k=kind(d),prev=kind(add(d,-1)),x=entry(d)
  let title=new Date(d).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})
  return `${monthView(0)}
- <article class="sky ${k===2?'night':''}">
+ <article class="sky tone${k} ${k===2?'night':''}">
  <div class=land aria-hidden=true><i></i></div><div class=strip>${title}</div>
  <h1>${names[k]}</h1><strong>${times[k]||'Kein Schichtbeginn'}</strong>
  ${prev===2?'<div>Nacht vom Vortag bis 05:00 Uhr</div>':''}
@@ -103,7 +103,7 @@ function money(){
 function setRate(){if(+val('rate')<=0)return alert('Positiven Stundenlohn eingeben.');db.rates[month(date)]=+val('rate');save()}
 
 function dieter(){
- return `<article><small>LOKAL · REGELBASIERT</small><h2>Was möchtest du wissen?</h2>Ich lese deinen Plan und ändere keine Einträge.</article><section>${field('Tag auswählen','ask',today(),'date')}${button('Welche Schicht habe ich?','reply(0)')}${button('Wann habe ich wieder frei?','reply(1)')}${button('Welches Training passt?','reply(2)')}<p role=status id=answer></p></section>`
+ return `<article><small>LOKAL · REGELBASIERT</small><h2>Was möchtest du wissen?</h2>Ich lese deinen Plan und ändere keine Einträge.</article><section>${field('Tag auswählen','ask',today(),'date')}${button('Welche Schicht habe ich?','reply(0)')}${button('Wann habe ich wieder frei?','reply(1)')}${button('Welches Training passt?','reply(2)')}<p role=status id=answer></p></section>${chatPanel()}`
 }
 function reply(i){
  let d=val('ask');if(!d)return
@@ -144,11 +144,11 @@ function wageCard(){
  let part=monthlyProgress(d,Date.now())
  return `<details class=wages data-net="${v.net??''}" data-gross="${v.gross??''}" data-period="${m}" ${localStorage.getItem('shift-show-pay')==='yes'?'open':''} ontoggle="localStorage.setItem('shift-show-pay',this.open?'yes':'no');tickPay()">
  <summary>Verdienst · ${title}</summary>
- ${v.net||v.gross?`<div class=balance><small>● Live · anteilig netto (brutto)</small><div id=earned>${amountPair(v.net!=null?v.net*part:null,v.gross!=null?v.gross*part:null)}</div>
+ ${v.net||v.gross?`<div class=balance><small><i class=pulse></i> Live · anteilig netto (brutto)</small><div id=earned>${amountPair(v.net!=null?v.net*part:null,v.gross!=null?v.gross*part:null)}</div>
  <progress id=paybar max="1" value="${part}" aria-label="Monatsfortschritt"></progress>
  <small>Monatsende · ${v.label}</small>${amountPair(v.net,v.gross)}</div>
- <small>Gleichmäßig über alle Tage verteilt, auch bei Krankheit und Urlaub. ${db.useModel&&v.estimated?'Einschließlich geplanter Zuschläge.':''}</small>
- ${outlook(m)|| (v.estimated?netDetails(m):'')}<details><summary>Festgehalt ändern</summary>${salaryForm(m)}</details>`:salaryForm(m)}
+
+ ${db.useModel&&v.estimated?outlook(m,true):v.estimated?netDetails(m):''}<small>Der Zähler verteilt den Monatswert auf alle Kalendertage.</small>${widgetPanel()}<details><summary>Festgehalt ändern</summary>${salaryForm(m)}</details>`:salaryForm(m)}
  </details>`
 }
 function tickPay(){

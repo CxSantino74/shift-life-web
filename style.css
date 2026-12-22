@@ -89,3 +89,58 @@ label,small{font-size:1rem}input,select{min-height:52px}summary{padding:13px 0}
 .remind{padding:10px 0;display:grid;gap:6px;color:var(--blue)}
 .remind button{font-size:1rem}
 .remind details{color:var(--ink);font-size:1rem}
+:root{--bg:#edf1f9;--ink:#17213c;--sub:#485677;--blue:#314bc2;--card:#ffffff;--edge:#dae2f3;--soft:#f1f5fc}
+@media(prefers-color-scheme:dark){:root{--bg:#080f20;--ink:#eef3ff;--sub:#b1bfdf;--card:#121d33;--blue:#a8bdff;--edge:#263754;--soft:#1c2943}}
+html{background:var(--bg)}
+body{background:radial-gradient(ellipse at 90% 0%,#8d9dff22,transparent 380px);padding-bottom:115px}
+header{padding:4px 1px 14px;letter-spacing:-.04em;font-size:1.16rem}
+header img,header button{border-radius:14px;box-shadow:0 3px 14px #152b5e0e}
+header button{color:var(--ink);font-size:1.3rem}
+.badge{font-size:.77rem;letter-spacing:.01em;padding:4px 9px}
+section,.wages,.extras{box-shadow:0 6px 24px #16234908;border:1px solid var(--edge);border-radius:24px}
+.monthbox{padding:12px 10px 6px;border-radius:26px}
+.monthbox .row button{background:var(--soft);border-radius:15px}
+.monthbox .grid{gap:6px 4px}
+.monthbox .grid>small{font-size:.84rem;font-weight:650}
+.grid .day{font-weight:750;border-radius:13px;font-size:1.1rem;background-image:linear-gradient(155deg,#ffffff45,transparent 80%);box-shadow:inset 0 0 0 1px #132c5110}
+.day span{font-weight:650}
+.grid .s0{background-color:#a1edb2;color:#0c492c}
+.grid .s1{background-color:#ff777b;color:#570b1a}
+.grid .s2{background-color:#78b5ff;color:#062e6b}
+.grid .s3{background-color:#ffdd5f;color:#5a3b00}
+.grid .s4{background-color:#ff9bd1;color:#650f41}
+.grid .day.pick{outline:2.5px solid var(--ink);outline-offset:1px}
+.day.now span{text-decoration:none}.day.now:before{content:'';position:absolute;top:6px;left:5px;width:5px;height:5px;border-radius:50%;background:currentColor}
+.grid .festday sup{font-size:.68rem;top:-4px;right:-2px;line-height:16px;width:16px;color:#ffd567;background:#222944;border-radius:8px}
+.sky{border-radius:24px;background:linear-gradient(115deg,#161f43 24%,#4a60a8);padding:18px 20px;box-shadow:0 10px 25px #0f19451a}
+.sky .land{background:radial-gradient(ellipse at 90% 0%,#80edff44,transparent 60%);filter:none}
+.sky .land:before{background:linear-gradient(115deg,#4266cb,#68e0db);top:54%;right:-30%}
+.sky .land:after{background:linear-gradient(125deg,#151f4300,#151f43 55%,#283d80);top:66%}
+.sky .land i{background:#ffdf88;top:22%;right:9%;box-shadow:0 0 0 10px #ffe38f19,0 0 0 21px #ffe38f12,0 0 38px #ffdc7f55}
+.sky.night .land i{background:#c9e6ff;box-shadow:inset -10px -4px 0 #7fc1ff,0 0 32px #80abff88}
+.sky h1{letter-spacing:-.04em;color:#fff}.sky .strip{color:#d9e3ff}
+.tone0 h1{color:#a1edb2}.tone1 h1{color:#ffa3a7}.tone2 h1{color:#99ceff}.tone3 h1{color:#ffe384}.tone4 h1{color:#ffb4db}
+.primary,.picker,.importButton{background:linear-gradient(110deg,#3746bd,#285cb3)}
+.wages{padding:2px 14px 5px}
+.wages>summary{color:var(--ink);font-size:1.12rem;letter-spacing:-.025em}
+.balance,.wages .outlook,.outlook{background:#101d39;color:#fff;border:0;border-radius:20px;padding:17px}
+.balance{margin:0 -6px;background:radial-gradient(circle at 100% 0%,#234f77,transparent 70%),#101d39}
+.balance small,.outlook small,.outlook summary{color:#cbd9f7}
+.balance .pair b,.outlook .pair b{color:#85f3d0}
+.balance progress{height:8px;display:block;margin:11px 0 16px;appearance:none;border:0;background:#ffffff20;border-radius:9px;overflow:hidden}
+.balance progress::-webkit-progress-bar{background:transparent}
+.balance progress::-webkit-progress-value{background:linear-gradient(90deg,#819afa,#70efd1);border-radius:10px}
+.pulse{display:inline-block;width:8px;height:8px;border-radius:100%;margin-right:5px;background:#73f5ce;box-shadow:0 0 0 4px #73f5ce22}
+.wages .outlook{margin:6px -6px 12px}
+.fest{background:linear-gradient(125deg,#ffdf81,#ffbb70);color:#472300;padding:14px;border-radius:16px;margin:6px 0 14px;font-size:.95rem}
+.fest strong,.fest b{display:block;font-size:1.04rem;letter-spacing:-.02em}
+.fest strong{margin-top:8px}
+.fest small,.fest summary{color:#553112;margin:3px 0;font-size:.9rem}
+.fest summary{padding:6px 0}
+.wages .pair{display:flex;align-items:baseline;gap:3px 7px}
+.wages small{font-size:.91rem}
+.remind{background:var(--soft);border-radius:15px;margin-top:12px;padding:12px}
+.remind button{background:var(--card)}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){.pulse{animation:breath 2.4s infinite ease-in-out}@keyframes breath{50%{box-shadow:0 0 0 6px #73f5ce04}}}
+@media(max-width:370px){header{font-size:1rem}.monthbox{padding:9px 6px}.wages{padding-inline:10px}.balance,.wages .outlook{padding:12px}.day span{font-size:.61rem}}
