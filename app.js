@@ -140,7 +140,7 @@ function reply(i){
  $('#answer').textContent=[de(d)+' · '+names[kind(d)]+' '+(times[kind(d)]||''),work(z)||kind(z)===5?'Kein freier Tag gefunden':de(z)+' · '+names[kind(z)]+(kind(add(z,-1))===2?' ab 05 Uhr':''),advice(d)][i]
 }
 function settings(){
- return `<section>Version 6 · Erste Frühschicht · ${de(db.anchor)}<p>Europe/Berlin · NRW</p>${button('Jetzt sperren','location.reload()')}</section><section><h2>Datenschutz</h2>${privacy}${button('Verschlüsselte Sicherung speichern',"download('ShiftLife-'+today()+'.json',snapshot)")}<small>Zum Einlesen zuerst sperren, dann „Sicherung wiederherstellen“ wählen. Datei und Passwort getrennt aufbewahren.</small></section>`
+ return `<section>Version 7 · Erste Frühschicht · ${de(db.anchor)}<p>Europe/Berlin · NRW</p>${button('Jetzt sperren','location.reload()')}</section><section><h2>Datenschutz</h2>${privacy}${button('Verschlüsselte Sicherung speichern',"download('ShiftLife-'+today()+'.json',snapshot)")}<small>Zum Einlesen zuerst sperren, dann „Sicherung wiederherstellen“ wählen. Datei und Passwort getrennt aufbewahren.</small></section>`
 }
 gate()
 if(location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('./sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})

@@ -31,7 +31,7 @@ function resetReview(){
 }
 function readHealth(file){
  let out=resetReview()
- job=new Worker('./watch.js?v=6')
+ job=new Worker('./watch.js?v=7')
  out.innerHTML='<section>Export wird gelesen …</section>'
  out.scrollIntoView({block:'center'})
  job.onerror=()=>out.textContent='Export nicht lesbar. Bitte erneut online öffnen und die Health-XML auswählen.'
@@ -92,8 +92,30 @@ async function mergeHealth(day){
  await save()
  receipt=''
 }
-const labels={net:'Netto',paid:'Auszahlung',bruto:'Gesamtbrutto',hour:'Stundenlohn'}
+function statement(text){
+ let rows=text.split(/\r?\n/).map(x=>x.trim().replace(/\s+/g,' '))
+ let months=new Set(Array.from(text.matchAll(/im\s+Monat\s+(\d{2})\/(20\d\d)/gi),m=>m[2]+'-'+m[1]))
+ if(!months.size||!rows.some(x=>/^Tarifentgelt\s/i.test(x)))return null
+ let result=months.size===1?{period:[...months][0]}:{}
+ for(let [key,pattern] of Object.entries({tariff:/^Tarifentgelt\s/i,allowance:/^Schichtzulage\s/i,net:/^Gesetzliches Netto\s/i,bruto:/^Gesamtbrutto nach EBV\s/i,after:/^Nettoentgelt\s/i,extra:/^Summe Brutto einm\./i})){
+ let matches=rows.filter(x=>pattern.test(x))
+ if(matches.length!==1)continue
+ let values=matches[0].match(/-?\d+(?:\.\d{3})*,\d{2}/g)
+ if(!values||values.length>2||values[0].startsWith('-'))continue
+ result[key]=Number(values[0].replaceAll('.','').replace(',','.'))
+ }
+ return result
+}
+function adoptBase(){
+ let m=month(date),x=db.pays[m],sum=Math.round((x.tariff+x.allowance)*100)/100
+ if(!confirm(euro(sum)+' brutto ab '+m+' bis zur nächsten Änderung verwenden? Nur bestätigen, wenn die Schichtzulage fest ist. Ein vorhandener Festwert für diesen Monat wird ersetzt.'))return
+ ;(db.fixed??={})[m]={amount:sum,net:false}
+ localStorage.setItem('shift-show-pay','yes')
+ date=today();page=0;save()
+}
+const labels={tariff:'Tarifentgelt',allowance:'Schichtzulage',extra:'Einmalzahlungen brutto',after:'Nettoentgelt',net:'Gesetzliches Netto',paid:'Auszahlung',bruto:'Gesamtbrutto',hour:'Stundenlohn'}
 function extract(text){
+ let known=statement(text);if(known)return known
  let res={},months=new Set(),hits={}
  for(let line of text.split(/\r?\n/)){
  if(/abrechnung|monat|zeitraum|periode/i.test(line)){
@@ -142,6 +164,7 @@ async function scan(file){
  try{
  let text=file?await pdfText(file):val('copy')
  if(!out.isConnected)return
+ if(/Lohnsteuerbescheinigung/i.test(text)){out.textContent='Jahresbescheinigung erkannt. Für den Zähler bitte eine Monatsabrechnung wählen.';return}
  pending=extract(text);$('#copy').value=''
  out.innerHTML=`<h2>Bitte mit dem Original prüfen</h2><small>Alle Vorschläge sind unsicher. Mehrdeutige oder fehlende Werte bleiben leer. Netto und Überweisung können abweichen.</small>${field('Abrechnungsmonat','period',pending.period,'month')}${Object.entries(labels).map(([k,t])=>field(t+' (€)',k,pending[k],'number','step="0.01"')).join('')}${button('Geprüfte Werte übernehmen','acceptPay()')}`
  }catch{out.textContent='PDF nicht lesbar. Bitte den Text aus dem Dokument oder über iPhone-Livetext einfügen.'}
@@ -162,11 +185,11 @@ function paySummary(m){
  let x=db.pays?.[m]
  if(!x)return ''
  let prev=previous(db.pays,month(add(m+'-01',-1))),before=db.pays[prev]
- return `<section><h2>Abrechnung · ${esc(m)}</h2>${Object.keys(labels).filter(k=>x[k]).map(k=>`<p>${labels[k]} · <b>${euro(+x[k])}</b></p>`).join('')}${x.net&&before?.net?`<small>Netto gegenüber ${esc(prev)} · ${euro(x.net-before.net)}</small>`:''}${x.hour&&rate(date)!==x.hour?button('Stundenlohn ab diesem Monat anwenden','useHour()'):''}</section>`
+ return `<section><h2>Abrechnung · ${esc(m)}</h2>${Object.keys(labels).filter(k=>x[k]).map(k=>`<p>${labels[k]} · <b>${euro(+x[k])}</b></p>`).join('')}${x.net&&before?.net?`<small>Netto gegenüber ${esc(prev)} · ${euro(x.net-before.net)}</small>`:''}${x.tariff&&x.allowance?button(euro(x.tariff+x.allowance)+' als festes Brutto prüfen','adoptBase()'):''}${x.hour&&rate(date)!==x.hour?button('Stundenlohn ab diesem Monat anwenden','useHour()'):''}</section>`
 }
 money=function(){
  let m=month(date),since=previous(db.rates,m),history=Object.keys(db.pays||{}).sort().reverse()
- return `<section><h2>Festgehalt · ${esc(m)}</h2>${salaryForm(m)}</section>${paySummary(m)}<section><h2>Deine Lohnabrechnung</h2><small>Nur auf diesem Gerät. Die App speichert ausschließlich bestätigte Zahlen und den Monat.</small><label class="picker">Lohnabrechnung als PDF öffnen<input type=file accept="application/pdf" onchange="if(this.files.length)scan(this.files[0])"></label>
+ return `${paySummary(m)}<section><h2>Festgehalt · ${esc(m)}</h2>${salaryForm(m)}</section><section><h2>Deine Lohnabrechnung</h2><small>Nur auf diesem Gerät. Die App speichert ausschließlich bestätigte Zahlen und den Monat.</small><label class="picker">Lohnabrechnung als PDF öffnen<input type=file accept="application/pdf" onchange="if(this.files.length)scan(this.files[0])"></label>
  <details><summary>Foto, Scan oder kopierter Text</summary>Beim Foto auf dem iPhone mit „Livetext“ den Abrechnungstext kopieren und hier einsetzen.<textarea id=copy spellcheck=false autocorrect=off aria-label="Abrechnungstext"></textarea>${button('Text auswerten','scan()')}</details><div id=payReview role=status></div>
  ${history.length?`<details><summary>Gespeicherte Monate</summary>${history.map(k=>`<button data-m="${esc(k)}" onclick="date=this.dataset.m+'-01';go(3)">${esc(k)}</button>`).join(' ')}</details>`:''}</section>
  <details><summary>Optionaler Stundenlohnvergleich</summary>${oldMoney().replace('<label>Stundenlohn',`<details><summary>${since?euro(rate(date))+' je Stunde seit '+esc(since):'Stundenlohn einmal einrichten'}</summary><label>Stundenlohn`).replace('für diesen Monat','ab diesem Monat').replace('Monatswert speichern</button>','Ab diesem Monat speichern</button></details>')}</details>`
