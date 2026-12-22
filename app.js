@@ -80,6 +80,7 @@ function home(){
  ${prev===2?'<div>Nacht vom Vortag bis 05:00 Uhr</div>':''}
  ${holiday(d)?'<div>★ '+holiday(d)+'</div>':''}
  ${x.note?'<p>'+esc(x.note)+'</p>':''}</article>
+ ${wageCard()}
  <section class=training><h2>Training · ${d===today()?'Heute':de(d)}</h2>${advice(d)}<small>${x.sleep?'Schlaf · '+esc(x.sleep)+' h · '+(+x.sleep<6?'Erholung empfohlen':'Plan nach Schicht'):'Nach Schichtplan · keine Schlafdaten'}${x.steps?' · '+esc(x.steps)+' Schritte':''}${x.pulse?' · Ruhepuls '+esc(x.pulse)+' bpm':''}</small></section>
  <button class="primary edit" onclick="go(1);$('#status').scrollIntoView({block:'center'})">Termin, Urlaub oder Krankheit</button>
  <details class=extras><summary>Mehr · Lohn, Apple Health und Dieter</summary>
@@ -124,18 +125,12 @@ function advice(d){
 }
 const euro=n=>n.toLocaleString('de-DE',{style:'currency',currency:'EUR'}),rate=d=>db.rates[previous(db.rates,month(d))],regular=d=>days(d).filter(work).filter(z=>{let [a,b]=bounds(z,kind(z));return b-a===28800000})
 function gross(d){return rate(d)?euro(regular(d).length*8*rate(d)):'Stundenlohn fehlt'}
-function live(){
- let a=active()
- if(!a||!rate(a))return 'Keine aktive Schicht mit hinterlegtem Lohn'
- let [s,e]=bounds(a,kind(a))
- return e-s===28800000?euro((Date.now()-s)/3600000*rate(a))+' von '+euro(8*rate(a)):'Zeitumstellung · Tarif offen'
-}
 function money(){
  let n=regular(date).length
- return `<article><small>Grundbrutto · ${month(date)}</small><h1>${gross(date)}</h1>${n} Schichten · ${8*n} Stunden</article><section>${field('Abrechnungsmonat','mo',month(date),'month','onchange="if(/^\\d{4}-\\d{2}$/.test(this.value)){date=this.value+\'\-01\';go(3)}"')}${field('Stundenlohn in € für diesen Monat','rate',rate(date),'number','step="0.01"')}${button('Monatswert speichern','setRate()')}<small>Nur reguläre Schichten nach Startdatum. Ausgenommen sind ${days(date).filter(work).length-n} Schichten mit Zeitumstellung sowie Abwesenheiten. Zuschläge, Entgeltfortzahlung, Sonderzahlungen und Netto sind offen.</small></section><section><details><summary>Live · Grundbrutto</summary><p id=live>${live()}</p></details></section>`
+ return `<article><small>Grundbrutto · ${month(date)}</small><h1>${gross(date)}</h1>${n} Schichten · ${8*n} Stunden</article><section>${field('Abrechnungsmonat','mo',month(date),'month','onchange="if(/^\\d{4}-\\d{2}$/.test(this.value)){date=this.value+\'\-01\';go(3)}"')}${field('Stundenlohn in € für diesen Monat','rate',rate(date),'number','step="0.01"')}${button('Monatswert speichern','setRate()')}<small>Nur reguläre Schichten nach Startdatum. Ausgenommen sind ${days(date).filter(work).length-n} Schichten mit Zeitumstellung sowie Abwesenheiten. Zuschläge, Entgeltfortzahlung, Sonderzahlungen und Netto sind offen.</small></section>`
 }
 function setRate(){if(+val('rate')<=0)return alert('Positiven Stundenlohn eingeben.');db.rates[month(date)]=+val('rate');save()}
-setInterval(()=>{if($('#live'))$('#live').textContent=live()},1000)
+
 function dieter(){
  return `<article><small>LOKAL · REGELBASIERT</small><h2>Was möchtest du wissen?</h2>Ich lese deinen Plan und ändere keine Einträge.</article><section>${field('Tag auswählen','ask',today(),'date')}${button('Welche Schicht habe ich?','reply(0)')}${button('Wann habe ich wieder frei?','reply(1)')}${button('Welches Training passt?','reply(2)')}<p role=status id=answer></p></section>`
 }
@@ -145,7 +140,58 @@ function reply(i){
  $('#answer').textContent=[de(d)+' · '+names[kind(d)]+' '+(times[kind(d)]||''),work(z)||kind(z)===5?'Kein freier Tag gefunden':de(z)+' · '+names[kind(z)]+(kind(add(z,-1))===2?' ab 05 Uhr':''),advice(d)][i]
 }
 function settings(){
- return `<section>Version 5 · Erste Frühschicht · ${de(db.anchor)}<p>Europe/Berlin · NRW</p>${button('Jetzt sperren','location.reload()')}</section><section><h2>Datenschutz</h2>${privacy}${button('Verschlüsselte Sicherung speichern',"download('ShiftLife-'+today()+'.json',snapshot)")}<small>Zum Einlesen zuerst sperren, dann „Sicherung wiederherstellen“ wählen. Datei und Passwort getrennt aufbewahren.</small></section>`
+ return `<section>Version 6 · Erste Frühschicht · ${de(db.anchor)}<p>Europe/Berlin · NRW</p>${button('Jetzt sperren','location.reload()')}</section><section><h2>Datenschutz</h2>${privacy}${button('Verschlüsselte Sicherung speichern',"download('ShiftLife-'+today()+'.json',snapshot)")}<small>Zum Einlesen zuerst sperren, dann „Sicherung wiederherstellen“ wählen. Datei und Passwort getrennt aufbewahren.</small></section>`
 }
 gate()
 if(location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('./sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})
+
+function fixedPay(m){
+ let list=db.fixed||{}
+ return list[previous(list,m)]
+}
+function salaryForm(m){
+ let pay=fixedPay(m)
+ return `${field('Festes Monatsgehalt in €','fixed',pay?.amount,'number','min="0.01" step="0.01"')}<label>Anzeige<select id=unit><option value=gross>Brutto</option><option value=net ${pay?.net?'selected':''}>Netto</option></select></label>
+ <small>Gilt ab ${esc(m)} bis zur nächsten Änderung. Nur den festen Betrag eintragen, ohne variable Zuschläge.</small>
+ ${button('Festgehalt speichern','saveFixed()')}`
+}
+function saveFixed(){
+ if(!(Number(val('fixed'))>0)||!$('#fixed').checkValidity())return alert('Bitte einen positiven Monatsbetrag mit höchstens zwei Nachkommastellen eingeben.')
+ let m=page===0?month(today()):month(date)
+ ;(db.fixed??={})[m]={amount:Number(val('fixed')),net:val('unit')==='net'}
+ localStorage.setItem('shift-show-pay','yes')
+ save()
+}
+function monthlyProgress(d,now){
+ // At month boundaries use the Berlin offset at midnight, including DST changes on the first.
+ function start(z){
+ let t=Date.parse(z)
+ return 2*t-Date.parse(berlin(t-3*3600000).replace(' ','T')+'Z')-3*3600000
+ }
+ let a=start(first(d)),b=start(first(add(first(d),32)))
+ return Math.max(0,Math.min(1,(now-a)/(b-a)))
+}
+function wageCard(){
+ let d=today(),m=month(d),pay=fixedPay(m)
+ let title=new Date(d).toLocaleDateString('de-DE',{month:'long',year:'numeric',timeZone:'UTC'})
+ return `<details class=wages data-period="${m}" ${localStorage.getItem('shift-show-pay')==='yes'?'open':''} ontoggle="localStorage.setItem('shift-show-pay',this.open?'yes':'no');tickPay()">
+ <summary>Verdienst · ${title}</summary>
+ ${pay?`<div class=balance><small>● Live · bisher anteilig ${pay.net?'netto':'brutto'}</small><strong id=earned>${euro(pay.amount*monthlyProgress(d,Date.now()))}</strong>
+ <progress id=paybar max="1" value="${monthlyProgress(d,Date.now())}" aria-label="Monatsfortschritt"></progress>
+ <div>Monatsende · <b>${euro(pay.amount)}</b></div></div>
+ <small>Gleichmäßig über den ganzen Monat verteilt, auch bei Urlaub, Krankheit und an freien Tagen. Ohne variable Zuschläge.</small>
+ <details><summary>Festgehalt ändern</summary>${salaryForm(m)}</details>`:salaryForm(m)}
+ </details>`
+}
+function tickPay(){
+ let card=$('.wages')
+ if(document.hidden||!card?.open)return
+ let d=today()
+ if(card.dataset.period!==month(d)){card.outerHTML=wageCard();return}
+ if(!$('#earned'))return
+ let part=monthlyProgress(d,Date.now())
+ $('#earned').textContent=euro(fixedPay(month(d)).amount*part)
+ $('#paybar').value=part
+}
+setInterval(tickPay,1000)
+document.addEventListener('visibilitychange',tickPay)

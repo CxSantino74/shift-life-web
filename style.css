@@ -51,3 +51,10 @@ label,small{font-size:1rem}input,select{min-height:52px}summary{padding:13px 0}
 .training h2{color:var(--blue);margin:0 0 6px}.training{padding:15px 18px}
 .extras{margin:12px 0;background:var(--card);border-radius:18px;padding:5px 15px}
 @media(max-width:370px){.monthbox{margin-inline:-9px}.grid .day{min-height:49px}.day span{font-size:.6rem}}
+.wages{background:var(--card);border-radius:20px;padding:4px 16px;margin:12px 0;font-variant-numeric:tabular-nums}
+.wages[open]{padding-bottom:16px}
+.wages small{font-size:.92rem}
+.balance{border-radius:16px;background:#063d3e;color:white;padding:13px 15px}
+.balance small{color:#d8fff3;margin:0}.balance strong{display:block;font-size:1.9rem}
+.balance progress{accent-color:#58d9ad;height:12px}
+#counter{font-weight:650;color:var(--blue)}
