@@ -140,7 +140,7 @@ function reply(i){
  $('#answer').textContent=[de(d)+' · '+names[kind(d)]+' '+(times[kind(d)]||''),work(z)||kind(z)===5?'Kein freier Tag gefunden':de(z)+' · '+names[kind(z)]+(kind(add(z,-1))===2?' ab 05 Uhr':''),advice(d)][i]
 }
 function settings(){
- return `${profileInput()}<section>Version 8 · Erste Frühschicht · ${de(db.anchor)}<p>Europe/Berlin · NRW</p>${button('Jetzt sperren','location.reload()')}</section><section><h2>Datenschutz</h2>${privacy}${button('Verschlüsselte Sicherung speichern',"download('ShiftLife-'+today()+'.json',snapshot)")}<small>Zum Einlesen zuerst sperren, dann „Sicherung wiederherstellen“ wählen. Datei und Passwort getrennt aufbewahren.</small></section>`
+ return `${profileInput()}<section>Version 9 · Erste Frühschicht · ${de(db.anchor)}<p>Europe/Berlin · NRW</p>${button('Jetzt sperren','location.reload()')}</section><section><h2>Datenschutz</h2>${privacy}${button('Verschlüsselte Sicherung speichern',"download('ShiftLife-'+today()+'.json',snapshot)")}<small>Zum Einlesen zuerst sperren, dann „Sicherung wiederherstellen“ wählen. Datei und Passwort getrennt aufbewahren.</small></section>`
 }
 if(location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('./sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})
 
@@ -171,15 +171,16 @@ function monthlyProgress(d,now){
  return Math.max(0,Math.min(1,(now-a)/(b-a)))
 }
 function wageCard(){
- let d=today(),m=month(d),pay=fixedPay(m)
+ let d=today(),m=month(d),pay=fixedPay(m),v=monthAmounts(m,pay)
  let title=new Date(d).toLocaleDateString('de-DE',{month:'long',year:'numeric',timeZone:'UTC'})
- return `<details class=wages data-amount="${+pay?.amount||0}" data-period="${m}" ${localStorage.getItem('shift-show-pay')==='yes'?'open':''} ontoggle="localStorage.setItem('shift-show-pay',this.open?'yes':'no');tickPay()">
+ let part=monthlyProgress(d,Date.now())
+ return `<details class=wages data-net="${v.net??''}" data-gross="${v.gross??''}" data-period="${m}" ${localStorage.getItem('shift-show-pay')==='yes'?'open':''} ontoggle="localStorage.setItem('shift-show-pay',this.open?'yes':'no');tickPay()">
  <summary>Verdienst · ${title}</summary>
- ${pay?`<div class=balance><small>● Live · bisher anteilig ${pay.net?'netto':'brutto'}</small><strong id=earned>${euro(pay.amount*monthlyProgress(d,Date.now()))}</strong>
- <progress id=paybar max="1" value="${monthlyProgress(d,Date.now())}" aria-label="Monatsfortschritt"></progress>
- <div>Monatsende · <b>${euro(pay.amount)}</b></div></div>
- <small>Gleichmäßig über den ganzen Monat verteilt, auch bei Urlaub, Krankheit und an freien Tagen. Ohne variable Zuschläge.</small>
- ${outlook(m)}<details><summary>Festgehalt ändern</summary>${salaryForm(m)}</details>`:salaryForm(m)}
+ ${v.net||v.gross?`<div class=balance><small>● Live · anteilig netto (brutto)</small><div id=earned>${amountPair(v.net!=null?v.net*part:null,v.gross!=null?v.gross*part:null)}</div>
+ <progress id=paybar max="1" value="${part}" aria-label="Monatsfortschritt"></progress>
+ <small>Monatsende · ${v.label}</small>${amountPair(v.net,v.gross)}</div>
+ <small>Gleichmäßig über alle Tage verteilt, auch bei Krankheit und Urlaub. ${db.useModel&&v.estimated?'Einschließlich geplanter Zuschläge.':''}</small>
+ ${outlook(m)|| (v.estimated?netDetails(m):'')}<details><summary>Festgehalt ändern</summary>${salaryForm(m)}</details>`:salaryForm(m)}
  </details>`
 }
 function tickPay(){
@@ -189,7 +190,7 @@ function tickPay(){
  if(card.dataset.period!==month(d)){card.outerHTML=wageCard();return}
  if(!$('#earned'))return
  let part=monthlyProgress(d,Date.now())
- $('#earned').textContent=euro(+card.dataset.amount*part)
+ let {net,gross}=card.dataset;$('#earned').innerHTML=amountPair(net?+net*part:null,gross?+gross*part:null)
  $('#paybar').value=part
 }
 setInterval(tickPay,1000)

@@ -15,6 +15,7 @@ async function loadPersonal(file){
  if(v!==1||obj.type!=='shift-profile'||iso(Date.parse(obj.anchor))!==obj.anchor||!obj.profile?.samples||!obj.profile.table||!obj.profile.tax||!obj.profile.payments)throw Error()
  if(!confirm('Persönlichen Schichtstart, Lohnprofil und Zahlungshistorie übernehmen? Die Tarifprognose ersetzt die bisherige Anzeige des Festlohns. Eigene Belege bleiben erhalten.'))return
  if(!db){salt=rand(16);key=await derive(pass,salt);db={days:{},rates:{},leave:{}}}
+ if(db.profile){obj.profile.samples={...obj.profile.samples,...db.profile.samples};obj.profile.payments={...obj.profile.payments,...db.profile.payments}}
  db.profile=obj.profile;db.anchor=obj.anchor;db.pays={...obj.pays,...db.pays};db.useModel=true
  date=today();page=0;localStorage.setItem('shift-show-pay','yes');await save()
  }catch{alert('Profildatei oder Schlüssel ungültig.')}
@@ -59,9 +60,9 @@ function outlook(m){
  if(!y)return ''
  let hour=y.base/(p.hours*52/12)
  return `<section class=outlook><small>${esc(p.company)} · ${esc(p.role)} · ${m>=p.end?'Endstufe':'vor Endstufe'} · StKl. ${esc(y.tax)}</small>
- <h2>Prognose · ${esc(m)}</h2><strong>${euro(y.total)}</strong> brutto
+ <h2>Netto-Prognose · ${esc(m)}</h2>${amountPair(netModel(m).ratio?cents(y.total*netModel(m).ratio):null,y.total)}${netDetails(m)}
  <div class=split>${[{value:y.wage},...y.lines].map((x,i)=>`<i style="flex:${x.value};background:${['#139c91','#a388eb','#f6ac54','#ef7281','#70b8ea'][i]}"></i>`).join('')}</div>
- <div class=row>Fest inkl. Schichtzulage <b>${euro(y.wage)}</b></div><div class=row>Variable Zuschläge <b>+ ${euro(y.total-y.wage)}</b></div>
+ <div class=row>Brutto inkl. Schichtzulage <b>${euro(y.wage)}</b></div><div class=row>Zuschläge brutto <b>+ ${euro(y.total-y.wage)}</b></div>
  <details><summary>Wie wird gerechnet?</summary>
  <p>Seit ${esc(p.since)} · ${+p.hours} Std./Woche · Endstufe ab ${esc(p.end)}</p>
  Tarifentgelt ${euro(y.base)} · rechnerisch ${euro(hour)}/h bei 52 Wochen/Jahr. Schichtzulage ${euro(y.shift)}.
@@ -71,7 +72,7 @@ function outlook(m){
 function historyCard(){
  if(!db.profile)return ''
  let items=Object.entries(db.profile.payments).sort().reverse()
- return `<section><details><summary>Meine Zahlungseingänge · ${items.length} Monate</summary><small>Aus den eingelesenen Kontoangaben, nur lesbare Monate. Abschläge können vom Nettoentgelt abweichen. Mehrere Zahlungen eines Monats sind addiert.</small>${items.map(([m,v])=>`<p class=row>${esc(m)} <b>${euro(+v)}</b></p>`).join('')}</details></section>`
+ return `<section><details><summary>Meine Eingänge netto (brutto) · ${items.length} Monate</summary><small>Aus den eingelesenen Kontoangaben, nur lesbare Monate. Abschläge können vom Nettoentgelt abweichen. Mehrere Zahlungen eines Monats sind addiert.</small>${items.map(([m,v])=>`<p>${esc(m)} · ${amountPair(+v,db.pays?.[m]?.bruto)}</p>`).join('')}</details></section>`
 }
 function learn(m,x){
  let p=db.profile
@@ -82,3 +83,41 @@ function learn(m,x){
  p.samples[m]=sample;db.useModel=true
 }
 gate()
+function taxAt(m){
+ let t=db.profile?.tax||{}
+ return t[previous(t,m)]
+}
+function netModel(m){
+ let tax=taxAt(m),rates=[]
+ for(let [period,x] of Object.entries(db.pays||{}).sort().reverse()){
+ if(period>m||taxAt(period)!==tax)continue
+ let regular=db.profile?.regular?.[period]
+ let gross=regular?.gross||x.bruto
+ let paid=regular?.paid||x.paid||x.after
+ if(!gross||!paid||(!regular&&x.extra>0)||paid>gross||paid<=0)continue
+ rates.push(paid/gross)
+ if(rates.length===6)break
+ }
+ rates.sort((a,b)=>a-b)
+ let n=rates.length
+ return {n,ratio:n?(rates[Math.floor(n/2)]+rates[Math.floor((n-1)/2)])/2:null}
+}
+function amountPair(net,gross){
+ return `<span class=pair><b>${net>0||net===0?euro(net):'Netto offen'}</b> <span>(${gross>0||gross===0?euro(gross)+' brutto':'Brutto offen'})</span></span>`
+}
+function paidMonth(m){
+ let x=db.pays?.[m],bank=db.profile?.payments?.[m]
+ return {net:bank??x?.paid??x?.after,gross:x?.bruto,source:bank?'Kontoeingang':x?.paid?'Auszahlung':'Nettoentgelt'}
+}
+function monthAmounts(m,pay){
+ let actual=paidMonth(m),model=netModel(m)
+ if(actual.net>0||actual.gross>0)return {...actual,label:actual.net?actual.source:'Abrechnung',estimated:false}
+ let projectionValue=db.useModel?projection(m):null
+ let gross=projectionValue?.total??(pay?.net?null:pay?.amount)
+ let net=pay?.net?pay.amount:gross&&model.ratio?cents(gross*model.ratio):null
+ return {net,gross,label:pay?.net?'Eigene Nettoangabe':'Schätzung',estimated:!pay?.net}
+}
+function netDetails(m){
+ let {n,ratio}=netModel(m)
+ return n?`<small>Netto geschätzt mit ${(ratio*100).toFixed(1).replace('.',',')} % vom Brutto · Median aus ${n} Beleg${n===1?'':'en'} der gleichen Steuerklasse. Einmalzahlungen sind ausgeschlossen. Keine exakte Steuerberechnung.</small>`:'<small>Für diese Steuerklasse fehlt ein vergleichbarer Beleg ohne Sonderzahlungen. Bitte das aktualisierte Profil oder eine reguläre Abrechnung laden.</small>'
+}

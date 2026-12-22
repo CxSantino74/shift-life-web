@@ -77,3 +77,9 @@ label,small{font-size:1rem}input,select{min-height:52px}summary{padding:13px 0}
  @keyframes draw{from{transform:scaleX(.12)}}
  @keyframes rise{from{transform:translateY(24px);opacity:.3}}
 }
+.pair{display:inline-flex;align-items:baseline;gap:.32em;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.pair b{font-size:1.15em;letter-spacing:-.03em}
+.pair span{font-size:.86em;opacity:.9}
+#earned .pair b{font-size:clamp(1.2rem,5.4vw,1.65rem)}
+#earned .pair span{font-size:.82rem}
+.balance .pair,.outlook .pair{margin:4px 0}

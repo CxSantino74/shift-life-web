@@ -31,7 +31,7 @@ function resetReview(){
 }
 function readHealth(file){
  let out=resetReview()
- job=new Worker('./watch.js?v=8')
+ job=new Worker('./watch.js?v=9')
  out.innerHTML='<section>Export wird gelesen …</section>'
  out.scrollIntoView({block:'center'})
  job.onerror=()=>out.textContent='Export nicht lesbar. Bitte erneut online öffnen und die Health-XML auswählen.'
@@ -191,11 +191,11 @@ function paySummary(m){
  let x=db.pays?.[m]
  if(!x)return ''
  let prev=previous(db.pays,month(add(m+'-01',-1))),before=db.pays[prev]
- return `<section><h2>Abrechnung · ${esc(m)}</h2>${Object.keys(labels).filter(k=>x[k]).map(k=>`<p>${labels[k]} · <b>${euro(+x[k])}</b></p>`).join('')}${x.net&&before?.net?`<small>Netto gegenüber ${esc(prev)} · ${euro(x.net-before.net)}</small>`:''}${x.tariff&&x.allowance?button(euro(x.tariff+x.allowance)+' als festes Brutto prüfen','adoptBase()'):''}${x.hour&&rate(date)!==x.hour?button('Stundenlohn ab diesem Monat anwenden','useHour()'):''}</section>`
+ return `<section><h2>Abrechnung · ${esc(m)}</h2><small>${paidMonth(m).source} netto (Gesamtbrutto)</small>${amountPair(paidMonth(m).net,x.bruto)}<details><summary>Alle Beträge</summary>${Object.keys(labels).filter(k=>x[k]).map(k=>`<p>${labels[k]} · <b>${euro(+x[k])}</b></p>`).join('')}</details>${x.net&&before?.net?`<small>Netto gegenüber ${esc(prev)} · ${euro(x.net-before.net)}</small>`:''}${x.tariff&&x.allowance?button(euro(x.tariff+x.allowance)+' als festes Brutto prüfen','adoptBase()'):''}${x.hour&&rate(date)!==x.hour?button('Stundenlohn ab diesem Monat anwenden','useHour()'):''}</section>`
 }
 money=function(){
  let m=month(date),since=previous(db.rates,m),history=Object.keys(db.pays||{}).sort().reverse()
- return `${db.profile?field('Monat ansehen','viewPeriod',m,'month','onchange="if(this.value){date=this.value+\'-01\';go(3)}"'):''}${outlook(m)}${historyCard()}${paySummary(m)}<section><h2>Festgehalt · ${esc(m)}</h2>${salaryForm(m)}</section><section><h2>Deine Lohnabrechnung</h2><small>Nur auf diesem Gerät. Die App speichert ausschließlich bestätigte Zahlen und den Monat.</small><label class="picker">Lohnabrechnung als PDF öffnen<input type=file accept="application/pdf" onchange="if(this.files.length)scan(this.files[0])"></label>
+ return `${db.profile?field('Monat ansehen','viewPeriod',m,'month','onchange="if(this.value){date=this.value+\'-01\';go(3)}"'):''}${paySummary(m)}${outlook(m)}${historyCard()}<section><h2>Festgehalt · ${esc(m)}</h2>${salaryForm(m)}</section><section><h2>Deine Lohnabrechnung</h2><small>Nur auf diesem Gerät. Die App speichert ausschließlich bestätigte Zahlen und den Monat.</small><label class="picker">Lohnabrechnung als PDF öffnen<input type=file accept="application/pdf" onchange="if(this.files.length)scan(this.files[0])"></label>
  <details><summary>Foto, Scan oder kopierter Text</summary>Beim Foto auf dem iPhone mit „Livetext“ den Abrechnungstext kopieren und hier einsetzen.<textarea id=copy spellcheck=false autocorrect=off aria-label="Abrechnungstext"></textarea>${button('Text auswerten','scan()')}</details><div id=payReview role=status></div>
  ${history.length?`<details><summary>Gespeicherte Monate</summary>${history.map(k=>`<button data-m="${esc(k)}" onclick="date=this.dataset.m+'-01';go(3)">${esc(k)}</button>`).join(' ')}</details>`:''}</section>
  <details><summary>Optionaler Stundenlohnvergleich</summary>${oldMoney().replace('<label>Stundenlohn',`<details><summary>${since?euro(rate(date))+' je Stunde seit '+esc(since):'Stundenlohn einmal einrichten'}</summary><label>Stundenlohn`).replace('für diesen Monat','ab diesem Monat').replace('Monatswert speichern</button>','Ab diesem Monat speichern</button></details>')}</details>`
