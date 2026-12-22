@@ -10,7 +10,7 @@ function read(chunk){
  if(tail.length>1000000)throw Error()
  for(let m of text.slice(0,cut+1).matchAll(/<Record\s[^>]+>/g)){
  let row=m[0],get=k=>row.match(new RegExp('\\s'+k+'="([^"]*)"'))?.[1]||''
- let type=get('type'),id=({HKQuantityTypeIdentifierStepCount:'steps',HKQuantityTypeIdentifierRestingHeartRate:'pulse',HKCategoryTypeIdentifierSleepAnalysis:'sleep'})[type]
+ let type=get('type'),id=({HKQuantityTypeIdentifierBodyMass:'weight',HKQuantityTypeIdentifierStepCount:'steps',HKQuantityTypeIdentifierRestingHeartRate:'pulse',HKCategoryTypeIdentifierSleepAnalysis:'sleep'})[type]
  if(typeof id!=='string')continue
  let t=get('endDate'),d=t.slice(0,10)
  if(d<start||d>until||!/^\d{4}-\d\d-\d\d$/.test(d))continue
@@ -28,7 +28,8 @@ function read(chunk){
  let b=ms(t),begin=ms(a)
  if(!nights.has(source))nights.set(source,[]);if(b>begin&&b-begin<=86400000)nights.get(source).push([begin,b,d])
  }else if(Number.isFinite(+v)&&+v>=0){
- if(id==='steps')x.steps=(x.steps||0)+Number(v)
+ if(id==='weight'){let kg=+v*({kg:1,g:.001,lb:.45359237}[get('unit')]);if(kg>=20&&kg<=600)x.weight=Math.round(kg*10)/10}
+ else if(id==='steps')x.steps=(x.steps||0)+Number(v)
  else if(+v>0&&+v<300)x.pulse=Math.round(+v)
  }
  }

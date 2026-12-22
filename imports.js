@@ -9,12 +9,12 @@ const oldMoney=money
 let job,choices=[],receipt=''
 const measures={sleep:'Schlaf (h)',steps:'Schritte',pulse:'Ruhepuls (bpm)'}
 function amounts(x){
- return [x.sleep!=null?esc(x.sleep)+' h Schlaf':'',x.steps!=null?esc(x.steps)+' Schritte':'',x.pulse!=null?esc(x.pulse)+' bpm':''].filter(Boolean).join(' · ')
+ return [x.weight!=null?esc(x.weight)+' kg':'',x.sleep!=null?esc(x.sleep)+' h Schlaf':'',x.steps!=null?esc(x.steps)+' Schritte':'',x.pulse!=null?esc(x.pulse)+' bpm':''].filter(Boolean).join(' · ')
 }
 health=function(){
- let history=Object.keys(db.days).filter(z=>['steps','pulse','sleep','sport','food'].some(k=>entry(z)[k])).sort().reverse()
+ let history=Object.keys(db.days).filter(z=>['weight','steps','pulse','sleep','sport','food'].some(k=>entry(z)[k])).sort().reverse()
  let archive=history.length?`<section><details><summary>Gespeicherte Tage (${history.length})</summary>${history.map(z=>`<p><b>${esc(de(z))}</b> · ${amounts(entry(z))} ${esc(entry(z).sport)} ${esc(entry(z).food)}</p>`).join('')}</details></section>`:''
- return `<article><small>HEALTH & FITNESS · LOKALER IMPORT</small><h2>${receipt||'Schlaf, Schritte und Ruhepuls'}</h2>${history.length?'Letzter Tag · '+esc(de(history[0]))+'<br>'+amounts(entry(history[0])):'Du entscheidest vor dem Speichern, welche Werte übernommen werden.'}</article>
+ return `<article><small>HEALTH & FITNESS · LOKALER IMPORT</small><h2>${receipt||'Schlaf, Gewicht, Schritte und Ruhepuls'}</h2>${history.length?'Letzter Tag · '+esc(de(history[0]))+'<br>'+amounts(entry(history[0])):'Du entscheidest vor dem Speichern, welche Werte übernommen werden.'}</article>
  <section><h2>Apple Health importieren</h2>In Health auf dein Profilbild tippen, „Alle Gesundheitsdaten exportieren“ wählen und die ZIP unter „Auf meinem iPhone“ sichern.
  <label class=picker>ZIP oder XML auswählen<input type=file accept=".zip,.xml,application/zip,text/xml,application/xml" onchange="if(this.files.length)readHealth(this.files[0]);this.value=''"></label>
  <small>Letzte 90 Tage. Kein Upload und keine automatische Verbindung. Die Originaldatei bleibt bei dir. Sie enthält sensible Daten.</small></section>
@@ -31,7 +31,7 @@ function resetReview(){
 }
 function readHealth(file){
  let out=resetReview()
- job=new Worker('./watch.js?v=13')
+ job=new Worker('./watch.js?v=14')
  out.innerHTML='<section>Export wird gelesen …</section>'
  out.scrollIntoView({block:'center'})
  job.onerror=()=>out.textContent='Export nicht lesbar. Bitte erneut online öffnen und die Health-XML auswählen.'
@@ -49,7 +49,7 @@ function readHealth(file){
 function previewHealth(){
  let obj=choices[+val('source')][1],list=Object.keys(obj).filter(d=>Object.keys(obj[d]).length).sort().reverse()
  $('#review').innerHTML=`<h2>${list.length} Tage gefunden</h2><p>${de(list[0])} · ${amounts(obj[list[0]])}</p>
- <small>Nur eine Quelle je Import. Schlafphasen mit höchstens 90 Minuten Abstand zählen zum Aufwachtag. Schritte und letzter Ruhepuls nach Enddatum. Abweichungen von Health sind möglich.</small>
+ <small>Nur eine Quelle je Import. Schlafphasen mit höchstens 90 Minuten Abstand zählen zum Aufwachtag. Letztes Gewicht, Schritte und letzter Ruhepuls nach Enddatum. Abweichungen von Health sind möglich.</small>
  <details><summary>Alle Werte prüfen</summary>${list.map(d=>`<p>${de(d)} · ${amounts(obj[d])}</p>`).join('')}</details>
  <label>Bei vorhandenen Werten<select id=mode><option value=keep>Nur fehlende ergänzen</option><option value=replace>Abweichende ersetzen</option></select></label>
  ${button('Geprüfte Daten speichern','mergeHealth()')}<button onclick="go(2)">Abbrechen</button>`

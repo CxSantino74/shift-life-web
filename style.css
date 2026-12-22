@@ -156,3 +156,15 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline
 #knowledge button{background:var(--blue);color:var(--card);font-size:.95rem}
 .fest a{color:inherit}
 @media(prefers-reduced-motion:no-preference){#knowledge h3,#knowledge p{animation:arrive .25s ease-out}}
+#weights{margin:12px 0;background:var(--soft);border-radius:16px;padding:2px 14px}
+#weights[open]{padding-bottom:14px}
+#weights label{min-width:0;flex:1}
+#weights .row{flex-wrap:wrap}
+#weights input{background:var(--card);padding:7px;min-width:0}
+#weights a{color:var(--blue);font-size:.87rem}
+#weights svg{width:100%;color:var(--blue)}
+.weightTop b{font-size:1.55rem}
+.caution,.estimate{border-radius:14px;padding:14px;margin:12px 0;font-size:1rem}
+.caution{background:#ffdf94;color:#482903}
+.estimate{background:var(--card);border:1px solid var(--edge)}
+#weights button{max-width:100%;font-size:1rem}

@@ -74,3 +74,67 @@ rotateKnowledge()
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden){topic='Heute';rotateKnowledge();if($('#knowledge'))$('#knowledge').innerHTML=scienceItem(date)}
 })
+
+const kgText=n=>n.toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})+' kg'
+const signed=n=>(n>0?'+':'')+kgText(n)
+const dayGap=(d,z)=>(Date.parse(d)-Date.parse(z))/day
+function weighIns(){
+ return Object.keys(db.days).filter(z=>z<=today()&&+entry(z).weight>=20&&+entry(z).weight<=600).sort().map(z=>({d:z,w:+entry(z).weight}))
+}
+function weightInsight(items){
+ if(!items.length)return '<p>Deine erste Messung ist der Ausgangspunkt. Wiege dich möglichst nach dem Hauptschlaf, vor dem Essen und auf derselben Waage.</p>'
+ let last=items.at(-1),first=items[0],change=last.w-first.w
+ let result=`<div class=weightTop><small>Zuletzt · ${de(last.d)}</small><b>${kgText(last.w)}</b></div>`
+ if(items.length===1)return result+'<p>Beim nächsten Eintrag siehst du die Veränderung. Ein ähnlicher Messzeitpunkt nach dem Aufstehen hilft beim Vergleich.</p>'
+ let recent=items.slice(-12),values=recent.map(x=>x.w),bottom=Math.min(...values),range=Math.max(...values)-bottom
+ let pts=recent.map(x=>[8+264*dayGap(x.d,recent[0].d)/dayGap(last.d,recent[0].d),range?62-52*(x.w-bottom)/range:36])
+ let prev=items.slice(0,-1).reverse().filter(x=>dayGap(last.d,x.d)<=10).sort((a,b)=>Math.abs(dayGap(last.d,a.d)-7)-Math.abs(dayGap(last.d,b.d)-7))[0]||items.at(-2)
+ let gap=dayGap(last.d,prev.d),delta=last.w-prev.w
+ result+=`<svg role=img aria-label="Gewichtsverlauf der letzten ${recent.length} Messungen" viewBox="0 0 280 72"><polyline fill="none" stroke="currentColor" stroke-width="2.5" points="${pts.map(p=>p.join(',')).join(' ')}"/>${pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3.5" fill="currentColor"/>`).join('')}</svg>
+ <div class=row><small>${de(recent[0].d)} · ${kgText(recent[0].w)}</small><small>${de(last.d)}</small></div>
+ <p><b>${signed(delta)} in ${gap===1?'einem Tag':gap+' Tagen'}</b><br>Vorher ${kgText(prev.w)} am ${de(prev.d)}.</p>
+ <small>Seit ${de(first.d)} · ${signed(change)} (${(change*100/first.w).toFixed(1).replace('.',',')} %)</small>`
+ let bins=[[],[],[],[]]
+ for(let x of items){let i=Math.floor(dayGap(last.d,x.d)/7);if(i<4)bins[i].push(x.w)}
+ let means=bins.map(b=>b.length?b.reduce((a,b)=>a+b,0)/b.length:null)
+ if(means[1]!=null)result+=`<p>7-Tage-Mittel · ${kgText(means[0])}<br>Vorwoche · ${kgText(means[1])}</p>`
+ let fast=items.some(x=>x!==last&&dayGap(last.d,x.d)<=10&&Math.abs(last.w-x.w)/x.w>=.02)
+ if(fast)return result+`<div class=caution><b>Große Veränderung · keine Hochrechnung</b><p>Wasserhaushalt, Verdauung und andere Messzeiten können den Wert beeinflussen. Daraus lässt sich kein Fettverlust ableiten.</p>Miss unter ähnlichen Bedingungen nach. Bei bestätigter rascher oder ungewollter Veränderung bitte zeitnah ärztlich abklären, besonders bei Beschwerden. Erhöhe jetzt nicht die Trainingslast.</div>`
+ if(dayGap(today(),last.d)>10)return result+'<p>Die letzte Messung liegt über zehn Tage zurück. Für eine Vorschau fehlt ein aktueller Wert.</p>'
+ if(means.includes(null)||dayGap(last.d,first.d)<21)return result+'<p>Für die Vorschau brauche ich mindestens eine Messung pro Woche über vier Wochen. Bis dahin zählen auch Fortschritte wie leichteres Treppensteigen.</p>'
+ let slope=(means[0]-means[3])/3
+ let noisy=means.slice(1).some((n,i)=>Math.abs(means[i]-n)>1||Math.abs(means[i]-n-slope)>.8)
+ if(noisy||Math.abs(slope)>.9||Math.abs(slope)/means[0]>.01)return result+'<p>Der Verlauf ist zu schnell oder zu unregelmäßig für eine sinnvolle Vorschau. Bei anhaltender unerklärlicher Veränderung bitte ärztlich abklären.</p>'
+ return result+`<div class=estimate><b>Wenn der Trend anhält</b><p>${signed(slope)} pro Woche im Mittel</p>In 2 Wochen · ca. ${kgText(means[0]+2*slope)}<br>In 4 Wochen · ca. ${kgText(means[0]+4*slope)}<small>Rechenbeispiel ab dem letzten Wochenmittel, kein Ziel. Schlaf, Kraft und Wohlbefinden lassen sich daraus nicht vorhersagen.</small></div><p>${Math.abs(slope)<.15?'Stabiles Gewicht schließt Fortschritte beim Krafttraining nicht aus. Vergleiche bei gleicher Belastung deine sauberen Wiederholungen.':slope<0?'Achte auf deine Kraft und Erholung. Bei anhaltender Müdigkeit gönn dir mehr Pause, statt den Gewichtsverlust zu beschleunigen.':'Mehr Gewicht kann unterschiedliche Ursachen haben. Betrachte auch deine Alltagsausdauer und vergleiche unter ähnlichen Bedingungen.'}</p>`
+}
+function weightPanel(){
+ let items=weighIns(),d=date<=today()?date:today()
+ return `<details id=weights><summary>Mein Gewicht · ${items.length?kgText(items.at(-1).w):'Eintragen'}</summary>
+ <div class=row>${field('Messtag','weighDate',d,'date','max="'+today()+'" onchange="setWeighDate(this.value)"')}${field('Gewicht in kg','kg',entry(d).weight||'','text','inputmode="decimal" maxlength="6"')}</div>
+ <button class=primary onclick="storeWeight()">Gewicht speichern</button>
+ <div role=status id=weightHint></div>${weightInsight(items)}
+ <details><summary>Messungen bearbeiten (${items.length})</summary>${items.reverse().map(x=>`<div class=row><button onclick="setWeighDate('${x.d}');$('#kg').focus()">${de(x.d)} · ${kgText(x.w)}</button><button onclick="dropWeight('${x.d}')">Löschen</button></div>`).join('')}</details>
+ <small>Verglichen wird der Messwert, der einer Woche am nächsten liegt, sonst der vorherige. Änderungen des Körpergewichts sagen allein wenig über die Fitness aus. Die Vorschau verwendet vorsichtige App-Regeln und ist keine medizinische Prognose.</small>
+ <a href="https://www.cdc.gov/healthy-weight-growth/losing-weight/index.html" rel=noreferrer target=_blank>CDC · Gewichtsverlauf</a> · <a href="https://www.nhs.uk/symptoms/unintentional-weight-loss/" rel=noreferrer target=_blank>NHS · Ungewollte Abnahme</a></details>`
+}
+function setWeighDate(d){
+ $('#weighDate').value=d
+ $('#kg').value=entry(d).weight||''
+}
+async function refreshWeight(d){
+ await save()
+ if(!$('#weights'))return
+ $('#weights').open=true;setWeighDate(d)
+ $('#weights').scrollIntoView({block:'start'})
+}
+function storeWeight(){
+ let d=val('weighDate'),s=val('kg').trim().replace(',','.'),w=Number(s)
+ if(!d||!validDate(d)||d>today()||!/^\d{1,3}(\.\d)?$/.test(s)||w<20||w>600){$('#weightHint').textContent='Bitte einen gültigen Messtag und 20 bis 600 kg mit höchstens einer Nachkommastelle eingeben.';return}
+ if(entry(d).weight&&+entry(d).weight!==w&&!confirm('Messung vom '+de(d)+' ersetzen?'))return
+ ;(db.days[d]??={}).weight=String(w)
+ refreshWeight(d)
+}
+function dropWeight(d){
+ if(!confirm('Gewicht vom '+de(d)+' löschen?'))return
+ delete db.days[d].weight;refreshWeight(d)
+}

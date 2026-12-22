@@ -120,7 +120,7 @@ async function archiveFiles(files,commit=true){
  }catch{alert('Nur PDFs bis 20 MB je Datei und insgesamt etwa 45 MB. Keine Änderung übernommen.')}
 }
 function settings(){
- return `<section><h2>Dein Gerät · Version 13</h2>Kalenderstart ${de(db.anchor)} · Europe/Berlin<p>Automatische Speicherung ohne Anmeldung. Jeder mit Zugriff auf diesen Browser kann deine Daten öffnen. Kein automatischer Geräteabgleich.</p>${button('Private Sicherung herunterladen','backup()')}<small>Websitedaten können gelöscht werden. Sichere regelmäßig eine Kopie. Die Datei enthält auch archivierte PDFs und hat kein Passwort.</small>${startPicker()}</section>
+ return `<section><h2>Dein Gerät · Version 14</h2>Kalenderstart ${de(db.anchor)} · Europe/Berlin<p>Automatische Speicherung ohne Anmeldung. Jeder mit Zugriff auf diesen Browser kann deine Daten öffnen. Kein automatischer Geräteabgleich.</p>${button('Private Sicherung herunterladen','backup()')}<small>Websitedaten können gelöscht werden. Sichere regelmäßig eine Kopie. Die Datei enthält auch archivierte PDFs und hat kein Passwort.</small>${startPicker()}</section>
  <section><h2>Meine PDFs · ${Object.keys(db.files||{}).length}</h2>${fileList()}<label class=picker>PDFs speichern<input type=file accept="application/pdf" multiple onchange="archiveFiles(this.files)"></label><small>Zum Öffnen eine Datei antippen. Archivierte Dateien bleiben auf diesem Gerät. Health-Exporte und Screenshot-Texte werden nur ausgewertet.</small></section>${legacyForm()}`
 }
 function trainingAt(d){
@@ -153,7 +153,7 @@ gate()
 if(navigator.serviceWorker){
  const ping=()=>navigator.serviceWorker.controller?.postMessage('version')
  navigator.serviceWorker.addEventListener('message',e=>{
- if(e.data==='shiftlife-13'&&e.source===navigator.serviceWorker.controller)$('#offlineState').textContent='✓ Offline bereit'
+ if(e.data==='shiftlife-14'&&e.source===navigator.serviceWorker.controller)$('#offlineState').textContent='✓ Offline bereit'
  })
  navigator.serviceWorker.addEventListener('controllerchange',ping)
  navigator.serviceWorker.ready.then(ping)
