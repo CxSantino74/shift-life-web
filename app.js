@@ -49,7 +49,7 @@ const tabs=['Heute','Kalender','Gesundheit','Finanzen','Dieter','Einstellungen']
 function go(i){
  if(!db)return
  page=i;$('header button').hidden=false
- nav.innerHTML=tabs.slice(0,5).map((t,j)=>`<button class="${i===j?'on':''}" onclick="go(${j})"><b>${['☼','▦','♡','€','✧'][j]}</b>${t}</button>`).join('')
+ $('header img').title='Version 2';nav.innerHTML=tabs.slice(0,5).map((t,j)=>`<button class="${i===j?'on':''}" onclick="go(${j})"><b>${['☼','▦','♡','€','✧'][j]}</b>${t}</button>`).join('')
  main.innerHTML='<h1>'+tabs[i]+'</h1>'+[home,calendar,health,money,dieter,settings][i]()
  scrollTo(0,0)
 }
@@ -57,14 +57,14 @@ function home(){
  let d=today(),n=next(),a=active(),x=entry(d),all=Object.keys(db.days).filter(z=>z>=d).sort(),u=all.find(z=>kind(z)===4)
  return `<article><small>${new Date(d).toLocaleDateString('de-DE',{dateStyle:'full',timeZone:'UTC'})} · Berlin</small><h1>${dot(kind(d))} ${names[kind(d)]}</h1>${times[kind(d)]||''} ${holiday(d)}<div class=strip>${[0,0,1,1,2,2,3,3,3,3].map((k,i)=>`<span class="${i===cycle(d)?'active':''}" style="--c:${colors[k]}"></span>`).join('')}</div>Tag ${cycle(d)+1} von 10 ${a?' · Aktiv bis '+times[kind(a)].slice(8,13):''}</article>
  <section><small>Nächste Schicht</small><h2>${n?label(n):'Keine in den nächsten zehn Jahren'}</h2>${n?de(n):''}<p>Urlaub ab ${u?de(u):'–'}</p>${button('Heute bearbeiten',"date=today();go(1)")}</section>
- <section><h2>Dein Tag</h2>${esc(x.steps)||'–'} Schritte · ${esc(x.sleep)||'–'} h Schlaf · ${esc(x.pulse)||'–'} bpm ${db.goal&&x.steps?`<progress value="${+x.steps}" max="${+db.goal}"></progress>`:''}<p>${advice(d)}</p></section>
- <section><h2>Termine</h2>${all.filter(z=>entry(z).note).slice(0,5).map(z=>`<p>${de(z)} · ${esc(entry(z).note)}</p>`).join('')||'Keine Einträge'}</section><section>Grundbrutto im laufenden Monat<h2>${gross(d)}</h2></section>`
+ <section><h2>Dein Tag</h2><p>${advice(d)}</p><small>Aus deinem Schichtplan · ohne Health-Verbindung</small></section>
+ <section><h2>Termine</h2>${all.filter(z=>entry(z).note).slice(0,5).map(z=>`<p>${de(z)} · ${esc(entry(z).note)}</p>`).join('')||'Keine Einträge'}</section><section>Grundbrutto im laufenden Monat<h2>${gross(d)}</h2>${db.pays?.[month(d)]?.net?'Netto laut Abrechnung · '+euro(+db.pays[month(d)].net):''}</section>`
 }
 function calendar(){
  let y=date.slice(0,4),x=entry(date),used=Object.keys(db.days).filter(z=>z.startsWith(y)&&kind(z)===4&&base(z)<3).length
  return `<section><div class=row><button onclick="date=first(add(first(date),-1));go(1)">‹</button><strong>${new Date(date).toLocaleDateString('de-DE',{month:'long',year:'numeric',timeZone:'UTC'})}</strong><button onclick="date=first(add(first(date),32));go(1)">›</button></div><div class=grid>${['Mo','Di','Mi','Do','Fr','Sa','So'].map(s=>'<small>'+s+'</small>').join('')}${'<i></i>'.repeat((new Date(first(date)).getUTCDay()+6)%7)}${days(date).map(z=>`<button class="${z===date?'pick':''}" aria-label="${de(z)} ${names[kind(z)]}" onclick="date='${z}';go(1)">${+z.slice(-2)}<small>${dot(kind(z))}${holiday(z)?'★':entry(z).note?'•':''}</small></button>`).join('')}</div><small>${names.map((s,k)=>dot(k)+s).join(' ')} · ★ NRW-Feiertag</small></section>
  <section>${field('Datum','date',date,'date','onchange="if(this.value){date=this.value;go(1)}"')}<h2>${label(date)}</h2>${holiday(date)}<label>Status<select id=status>${[0,4,5,6].map(k=>`<option value="${k}" ${x.k===k?'selected':''}>${k?names[k]:'Plan · '+names[base(date)]}</option>`).join('')}</select></label>${field('Termin mit Uhrzeit oder Notiz','note',x.note)}${button('Tag speichern','recordDay()')}</section>
- <section><h2>Urlaubsplaner ${y}</h2>${used} Tage verplant · ${db.leave[y]!=null?db.leave[y]-used+' übrig':'Anspruch offen'}${field('Jahresanspruch in Tagen','quota',db.leave[y],'number')}${field('Von','from',date,'date')}${field('Bis','until',y+'-12-31','date')}${field('Höchstens so viele Urlaubstage','budget',6,'number')}${button('Anspruch speichern & berechnen','plan('+used+')')}<div id=ideas></div><small>Gezählt werden Schichtstarttage. Nachtdienst vom Vortag kann bis 05 Uhr dauern. Kranktage unterbrechen die Vorschläge. Feiertage bleiben Arbeitstage.</small></section>`
+ <section><details id="planner"><summary>Urlaub optimieren</summary><h2>Urlaubsplaner ${y}</h2>${used} Tage verplant · ${db.leave[y]!=null?db.leave[y]-used+' übrig':'Anspruch offen'}${field('Jahresanspruch in Tagen','quota',db.leave[y],'number')}${field('Von','from',date,'date')}${field('Bis','until',y+'-12-31','date')}${field('Höchstens so viele Urlaubstage','budget',6,'number')}${button('Anspruch speichern & berechnen','plan('+used+')')}<div id=ideas></div><small>Gezählt werden Schichtstarttage. Nachtdienst vom Vortag kann bis 05 Uhr dauern. Kranktage unterbrechen die Vorschläge. Feiertage bleiben Arbeitstage.</small></details></section>`
 }
 function recordDay(){
  let k=+val('status');if(k===4&&base(date)===3)return alert('Bereits frei. Kein Urlaubstag erforderlich.')
@@ -78,25 +78,16 @@ async function plan(used){
  for(let z=s;z<=e;z=add(z,1))if(kind(z)===5||z===e){
  result.push(...optimize(s,kind(z)===5?add(z,-1):z,Math.max(0,Math.min(q-used,b)),work));s=add(z,1)}
  await save()
- if(!$('#ideas'))return
+ if(!$('#ideas'))return;$('#planner').open=true
  $('#ideas').innerHTML=result.sort((a,b)=>b.len-a.len||a.cost-b.cost).slice(0,4).map(o=>`<p><b>${de(o.left)} – ${de(o.r)}</b><br>${o.len} Tage frei für ${o.cost} Urlaubstage · Faktor ${(o.len/o.cost).toFixed(1)}</p>`).join('')||'Keine Variante mit zusätzlichem Urlaub.'
  $('#ideas').scrollIntoView({block:'center'})
 }
+function health(){}
 function advice(d){
  let x=entry(d)
  return x.k===5?'Heute Erholung einplanen.':+x.sleep>0&&+x.sleep<6?'Kurze Nacht gemeldet. Plane heute höchstens lockere Bewegung.':kind(d)===2?'Vor der Nacht passt ein kurzer Spaziergang.':work(d)?'Wenn du dich fit fühlst, probiere 15 Minuten Mobilität.':'Wenn du erholt bist, passt heute eine Kraft-Einheit.'
 }
-const metrics={steps:'Schritte',sleep:'Schlaf in Stunden',pulse:'Ruhepuls in bpm',sport:'Training und Dauer',food:'Mahlzeiten'}
-function health(){
- return `<section>${field('Tagebuch','hd',date,'date','onchange="if(this.value){date=this.value;go(2)}"')}<p>${advice(date)}</p><small>Manuelle Eingabe ohne HealthKit. Keine medizinische Bewertung.</small>${Object.entries(metrics).map(([id,t],i)=>field(t,id,entry(date)[id],i<3?'number':'text')).join('')}${field('Tägliches Schrittziel','goal',db.goal,'number')}${button('Verschlüsselt speichern','logDay()')}</section>`
-}
-function logDay(){
- let x={...entry(date)}
- for(let id in metrics)x[id]=val(id)
- if([x.steps,x.sleep,x.pulse,val('goal')].some(n=>+n<0)||+x.sleep>24)return alert('Werte prüfen.')
- db.days[date]=x;db.goal=val('goal');save()
-}
-const euro=n=>n.toLocaleString('de-DE',{style:'currency',currency:'EUR'}),rate=d=>db.rates[month(d)],regular=d=>days(d).filter(work).filter(z=>{let [a,b]=bounds(z,kind(z));return b-a===28800000})
+const euro=n=>n.toLocaleString('de-DE',{style:'currency',currency:'EUR'}),rate=d=>db.rates[previous(db.rates,month(d))],regular=d=>days(d).filter(work).filter(z=>{let [a,b]=bounds(z,kind(z));return b-a===28800000})
 function gross(d){return rate(d)?euro(regular(d).length*8*rate(d)):'Stundenlohn fehlt'}
 function live(){
  let a=active()
@@ -119,7 +110,7 @@ function reply(i){
  $('#answer').textContent=[de(d)+' · '+names[kind(d)]+' '+(times[kind(d)]||''),work(z)||kind(z)===5?'Kein freier Tag gefunden':de(z)+' · '+names[kind(z)]+(kind(add(z,-1))===2?' ab 05 Uhr':''),advice(d)][i]
 }
 function settings(){
- return `<section>Erste Frühschicht · ${de(db.anchor)}<p>Europe/Berlin · NRW</p>${button('Jetzt sperren','location.reload()')}</section><section><h2>Datenschutz</h2>${privacy}${button('Verschlüsselte Sicherung speichern',"download('ShiftLife-'+today()+'.json',snapshot)")}<small>Zum Einlesen zuerst sperren, dann „Sicherung wiederherstellen“ wählen. Datei und Passwort getrennt aufbewahren.</small></section>`
+ return `<section>Version 2 · Erste Frühschicht · ${de(db.anchor)}<p>Europe/Berlin · NRW</p>${button('Jetzt sperren','location.reload()')}</section><section><h2>Datenschutz</h2>${privacy}${button('Verschlüsselte Sicherung speichern',"download('ShiftLife-'+today()+'.json',snapshot)")}<small>Zum Einlesen zuerst sperren, dann „Sicherung wiederherstellen“ wählen. Datei und Passwort getrennt aufbewahren.</small></section>`
 }
 gate()
 if(location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('./sw.js')
