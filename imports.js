@@ -10,7 +10,7 @@ health=function(){
  let history=Object.keys(db.days).filter(z=>['steps','pulse','sleep','sport','food'].some(k=>entry(z)[k])).sort().reverse()
  let archive=history.length?`<section><details><summary>Frühere Einträge</summary>${history.map(z=>`<p>${esc(de(z))} · ${esc(entry(z).steps)||'–'} Schritte · ${esc(entry(z).sleep)||'–'} h · ${esc(entry(z).pulse)||'–'} bpm · ${esc(entry(z).sport)} ${esc(entry(z).food)}</p>`).join('')}</details></section>`:''
 
- return `<article><small>APPLE HEALTH · APPLE WATCH</small><h2>Keine Verbindung</h2>Diese Web-App hat keinen Zugriff auf die Sensorwerte deiner Watch und auf Apple Health.</article>
+ return `<article><small>APPLE WATCH</small><h2>Nicht verbunden</h2>Diese Web-App hat keinen Zugriff auf die Sensorwerte deiner Watch und auf Apple Health.</article>
  <section><h2>Wo sehe ich meine Schritte?</h2>Öffne auf dem iPhone die App „Health“ und suche nach „Schritte“. Dort werden deine Daten von iPhone und Watch zusammengeführt.<p>Für automatische Übernahme in Shift Life ist eine native iPhone-App mit HealthKit erforderlich. Hier gibt es keine Berechtigung, die du dafür einschalten kannst.</p></section>${archive}`
 }
 const labels={net:'Netto',paid:'Auszahlung',bruto:'Gesamtbrutto',hour:'Stundenlohn'}
@@ -87,7 +87,7 @@ function paySummary(m){
 }
 money=function(){
  let m=month(date),since=previous(db.rates,m),history=Object.keys(db.pays||{}).sort().reverse()
- return `${paySummary(m)}<section><h2>Abrechnung lesen</h2><small>Nur auf diesem Gerät. Die App speichert ausschließlich bestätigte Zahlen und den Monat.</small><label>Text-PDF auswählen<input type=file accept="application/pdf" onchange="if(this.files.length)scan(this.files[0])"></label>
+ return `${paySummary(m)}<section><h2>Deine Lohnabrechnung</h2><small>Nur auf diesem Gerät. Die App speichert ausschließlich bestätigte Zahlen und den Monat.</small><label class="picker">Lohnabrechnung als PDF öffnen<input type=file accept="application/pdf" onchange="if(this.files.length)scan(this.files[0])"></label>
  <details><summary>Foto, Scan oder kopierter Text</summary>Beim Foto auf dem iPhone mit „Livetext“ den Abrechnungstext kopieren und hier einsetzen.<textarea id=copy spellcheck=false autocorrect=off aria-label="Abrechnungstext"></textarea>${button('Text auswerten','scan()')}</details><div id=payReview role=status></div>
  ${history.length?`<details><summary>Gespeicherte Monate</summary>${history.map(k=>`<button data-m="${esc(k)}" onclick="date=this.dataset.m+'-01';go(3)">${esc(k)}</button>`).join(' ')}</details>`:''}</section>
  ${oldMoney().replace('<label>Stundenlohn',`<details><summary>${since?euro(rate(date))+' je Stunde seit '+esc(since):'Stundenlohn einmal einrichten'}</summary><label>Stundenlohn`).replace('für diesen Monat','ab diesem Monat').replace('Monatswert speichern</button>','Ab diesem Monat speichern</button></details>')}`

@@ -17,7 +17,7 @@ const field=(label,id,value='',type='text',attrs='')=>`<label>${label}<input id=
 const privacy='Deine Eingaben bleiben verschlüsselt in diesem Browser. Keine automatische Synchronisierung, Analyse oder KI-Übertragung. Der Webhost erhält technische Abrufdaten wie IP-Adressen. Andere Seiten desselben Hosts können den Browserspeicher erreichen. Nur vertrauenswürdige Geräte nutzen, nach Gebrauch sperren und regelmäßig sichern. Beim Löschen der Websitedaten gehen Einträge verloren.'
 function gate(){
  nav.innerHTML='';$('header button').hidden=true
- main.innerHTML=`<article><small>DEIN SCHICHTPLAN · 10 TAGE</small><h1>${snapshot?'Willkommen zurück':'Dein Rhythmus'}</h1>Zweimal früh, zweimal spät, zweimal nachts und vier Tage frei.</article><section>${snapshot?'':field('Datum der ersten Frühschicht nach vier freien Tagen','anchor','','date')}${field(snapshot?'Passwort':'Neues lokales Passwort · mindestens 12 Zeichen','pw','','password')}${snapshot?'':field('Passwort wiederholen','again','','password')}${button(snapshot?'Entsperren':'Lokal einrichten','unlock()')}<small>Kein Konto. Ohne Passwort ist keine Wiederherstellung möglich.</small></section><section><details><summary>Sicherung wiederherstellen</summary>Oben das Passwort der Sicherung eingeben und hier die Datei wählen.<input type=file onchange="if(this.files.length)unlock(this.files[0])"></details><small>${privacy}</small></section>`
+ main.innerHTML=`<article><small>SHIFT LIFE</small><h1>${snapshot?'Willkommen zurück':'Dein Schichtplan'}</h1>${snapshot?'Mit deinem Passwort öffnen.':'Einmal einrichten. Danach läuft der Plan automatisch.'}</article><section>${snapshot?'':field('Erste Frühschicht nach vier freien Tagen','anchor','','date')}${field(snapshot?'Passwort':'Neues lokales Passwort · mindestens 12 Zeichen','pw','','password')}${snapshot?'':field('Passwort wiederholen','again','','password')}${button(snapshot?'Entsperren':'Lokal einrichten','unlock()')}<small>Kein Konto. Ohne Passwort ist keine Wiederherstellung möglich.</small></section><section><details><summary>Sicherung wiederherstellen</summary>Oben das Passwort der Sicherung eingeben und hier die Datei wählen.<input type=file onchange="if(this.files.length)unlock(this.files[0])"></details><details><summary>Datenschutz</summary><small>${privacy}</small></details></section>`
 }
 async function unlock(file){
  try{
@@ -45,20 +45,38 @@ function active(){
 function next(){
  for(let i=0;i<3660;i++){let d=add(today(),i);if(work(d)&&bounds(d,kind(d))[0]>Date.now())return d}
 }
-const tabs=['Heute','Kalender','Gesundheit','Finanzen','Dieter','Einstellungen']
+const tabs=['Heute','Kalender','Apple Health','Mein Lohn','Dieter','Einstellungen']
 function go(i){
  if(!db)return
  page=i;$('header button').hidden=false
- $('header img').title='Version 2';nav.innerHTML=tabs.slice(0,5).map((t,j)=>`<button class="${i===j?'on':''}" onclick="go(${j})"><b>${['☼','▦','♡','€','✧'][j]}</b>${t}</button>`).join('')
- main.innerHTML='<h1>'+tabs[i]+'</h1>'+[home,calendar,health,money,dieter,settings][i]()
+ nav.innerHTML=i?'<button onclick="go(0)">← Zurück zu Heute</button>':''
+ main.innerHTML=(i?'<h1>'+tabs[i]+'</h1>':'')+[home,calendar,health,money,dieter,settings][i]()
  scrollTo(0,0)
 }
+const icons=[
+ '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 15h3m4 0h3"/>',
+ '<path d="M18 5a8 8 0 1 0 0 14M3 10h11M3 14h10"/>',
+ '<path d="M12 21 3 12C-2 5 7 0 12 6c5-6 14-1 9 6Z"/><path d="M5 12h4l2-4 2 8 2-4h4"/>',
+ '<path d="M3 20V8a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H7Z M8 10h8m-8 4h4"/>'
+]
+function tile(k,title,hint,action){
+ return `<button class="tile t${k}" onclick="${action}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[k]}</svg><span>${title}<small>${hint}</small></span><b aria-hidden="true">›</b></button>`
+}
 function home(){
- let d=today(),n=next(),a=active(),x=entry(d),all=Object.keys(db.days).filter(z=>z>=d).sort(),u=all.find(z=>kind(z)===4)
- return `<article><small>${new Date(d).toLocaleDateString('de-DE',{dateStyle:'full',timeZone:'UTC'})} · Berlin</small><h1>${dot(kind(d))} ${names[kind(d)]}</h1>${times[kind(d)]||''} ${holiday(d)}<div class=strip>${[0,0,1,1,2,2,3,3,3,3].map((k,i)=>`<span class="${i===cycle(d)?'active':''}" style="--c:${colors[k]}"></span>`).join('')}</div>Tag ${cycle(d)+1} von 10 ${a?' · Aktiv bis '+times[kind(a)].slice(8,13):''}</article>
- <section><small>Nächste Schicht</small><h2>${n?label(n):'Keine in den nächsten zehn Jahren'}</h2>${n?de(n):''}<p>Urlaub ab ${u?de(u):'–'}</p>${button('Heute bearbeiten',"date=today();go(1)")}</section>
- <section><h2>Dein Tag</h2><p>${advice(d)}</p><small>Aus deinem Schichtplan · ohne Health-Verbindung</small></section>
- <section><h2>Termine</h2>${all.filter(z=>entry(z).note).slice(0,5).map(z=>`<p>${de(z)} · ${esc(entry(z).note)}</p>`).join('')||'Keine Einträge'}</section><section>Grundbrutto im laufenden Monat<h2>${gross(d)}</h2>${db.pays?.[month(d)]?.net?'Netto laut Abrechnung · '+euro(+db.pays[month(d)].net):''}</section>`
+ let d=today(),n=next(),a=active(),k=kind(a||d),note=Object.keys(db.days).filter(z=>z>=d&&entry(z).note).sort()[0]
+ let title=a&&a!==d?'Nachtschicht':names[k]
+ let when=a?'Noch bis '+times[k].slice(8,13)+' Uhr':times[k]||holiday(d)||'Heute keine neue Schicht'
+ let nextDay=n===d?'Heute':n===add(d,1)?'Morgen':n?de(n):''
+ return `<article class="sky ${k===2?'night':''}">
+ <div class=land aria-hidden=true><i></i></div>
+ <div class=strip>${new Date(d).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})}</div>
+ <h1>${title}</h1><strong>${when}</strong>
+ <div class=next>Nächste Schicht<br><b>${n?nextDay+' · '+names[kind(n)]+' um '+times[kind(n)].slice(0,5):'Keine geplant'}</b></div></article>
+ ${note?`<section><b>${de(note)}</b> · ${esc(entry(note).note)}</section>`:''}
+ ${tile(0,'Kalender','Schichten, Urlaub und Termine','date=today();go(1)')}
+ ${tile(1,'Mein Lohn',db.pays?.[month(d)]?.net?'Netto ansehen oder PDF öffnen':'PDF öffnen und Lohn prüfen','date=today();go(3)')}
+ ${tile(2,'Apple Health','Watch nicht verbunden','go(2)')}
+ ${tile(3,'Dieter fragen','Freie Tage und Training','go(4)')}`
 }
 function calendar(){
  let y=date.slice(0,4),x=entry(date),used=Object.keys(db.days).filter(z=>z.startsWith(y)&&kind(z)===4&&base(z)<3).length
@@ -110,7 +128,7 @@ function reply(i){
  $('#answer').textContent=[de(d)+' · '+names[kind(d)]+' '+(times[kind(d)]||''),work(z)||kind(z)===5?'Kein freier Tag gefunden':de(z)+' · '+names[kind(z)]+(kind(add(z,-1))===2?' ab 05 Uhr':''),advice(d)][i]
 }
 function settings(){
- return `<section>Version 2 · Erste Frühschicht · ${de(db.anchor)}<p>Europe/Berlin · NRW</p>${button('Jetzt sperren','location.reload()')}</section><section><h2>Datenschutz</h2>${privacy}${button('Verschlüsselte Sicherung speichern',"download('ShiftLife-'+today()+'.json',snapshot)")}<small>Zum Einlesen zuerst sperren, dann „Sicherung wiederherstellen“ wählen. Datei und Passwort getrennt aufbewahren.</small></section>`
+ return `<section>Version 3 · Erste Frühschicht · ${de(db.anchor)}<p>Europe/Berlin · NRW</p>${button('Jetzt sperren','location.reload()')}</section><section><h2>Datenschutz</h2>${privacy}${button('Verschlüsselte Sicherung speichern',"download('ShiftLife-'+today()+'.json',snapshot)")}<small>Zum Einlesen zuerst sperren, dann „Sicherung wiederherstellen“ wählen. Datei und Passwort getrennt aufbewahren.</small></section>`
 }
 gate()
-if(location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('./sw.js')
+if(location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('./sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})
