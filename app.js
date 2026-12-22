@@ -17,7 +17,7 @@ const field=(label,id,value='',type='text',attrs='')=>`<label>${label}<input id=
 const privacy='Deine Eingaben bleiben verschlüsselt in diesem Browser. Keine automatische Synchronisierung, Analyse oder KI-Übertragung. Der Webhost erhält technische Abrufdaten wie IP-Adressen. Andere Seiten desselben Hosts können den Browserspeicher erreichen. Nur vertrauenswürdige Geräte nutzen, nach Gebrauch sperren und regelmäßig sichern. Beim Löschen der Websitedaten gehen Einträge verloren.'
 function gate(){
  nav.innerHTML='';$('header button').hidden=true
- main.innerHTML=`<article><small>SHIFT LIFE</small><h1>${snapshot?'Willkommen zurück':'Dein Schichtplan'}</h1>${snapshot?'Mit deinem Passwort öffnen.':'Einmal einrichten. Danach läuft der Plan automatisch.'}</article><section>${snapshot?'':field('Erste Frühschicht nach vier freien Tagen','anchor','','date')}${field(snapshot?'Passwort':'Neues lokales Passwort · mindestens 12 Zeichen','pw','','password')}${snapshot?'':field('Passwort wiederholen','again','','password')}${button(snapshot?'Entsperren':'Lokal einrichten','unlock()')}<small>Kein Konto. Ohne Passwort ist keine Wiederherstellung möglich.</small></section><section><details><summary>Sicherung wiederherstellen</summary>Oben das Passwort der Sicherung eingeben und hier die Datei wählen.<input type=file onchange="if(this.files.length)unlock(this.files[0])"></details><details><summary>Datenschutz</summary><small>${privacy}</small></details></section>`
+ main.innerHTML=`<article><small>SHIFT LIFE</small><h1>${snapshot?'Willkommen zurück':'Dein Schichtplan'}</h1>${snapshot?'Mit deinem Passwort öffnen.':'Einmal einrichten. Danach läuft der Plan automatisch.'}</article>${snapshot?'':profileInput()}<section>${snapshot?'':field('Erste Frühschicht nach vier freien Tagen','anchor','','date')}${field(snapshot?'Passwort':'Neues lokales Passwort · mindestens 12 Zeichen','pw','','password')}${snapshot?'':field('Passwort wiederholen','again','','password')}${button(snapshot?'Entsperren':'Lokal einrichten','unlock()')}<small>Kein Konto. Ohne Passwort ist keine Wiederherstellung möglich.</small></section><section><details><summary>Sicherung wiederherstellen</summary>Oben das Passwort der Sicherung eingeben und hier die Datei wählen.<input type=file onchange="if(this.files.length)unlock(this.files[0])"></details><details><summary>Datenschutz</summary><small>${privacy}</small></details></section>`
 }
 async function unlock(file){
  try{
@@ -140,13 +140,12 @@ function reply(i){
  $('#answer').textContent=[de(d)+' · '+names[kind(d)]+' '+(times[kind(d)]||''),work(z)||kind(z)===5?'Kein freier Tag gefunden':de(z)+' · '+names[kind(z)]+(kind(add(z,-1))===2?' ab 05 Uhr':''),advice(d)][i]
 }
 function settings(){
- return `<section>Version 7 · Erste Frühschicht · ${de(db.anchor)}<p>Europe/Berlin · NRW</p>${button('Jetzt sperren','location.reload()')}</section><section><h2>Datenschutz</h2>${privacy}${button('Verschlüsselte Sicherung speichern',"download('ShiftLife-'+today()+'.json',snapshot)")}<small>Zum Einlesen zuerst sperren, dann „Sicherung wiederherstellen“ wählen. Datei und Passwort getrennt aufbewahren.</small></section>`
+ return `${profileInput()}<section>Version 8 · Erste Frühschicht · ${de(db.anchor)}<p>Europe/Berlin · NRW</p>${button('Jetzt sperren','location.reload()')}</section><section><h2>Datenschutz</h2>${privacy}${button('Verschlüsselte Sicherung speichern',"download('ShiftLife-'+today()+'.json',snapshot)")}<small>Zum Einlesen zuerst sperren, dann „Sicherung wiederherstellen“ wählen. Datei und Passwort getrennt aufbewahren.</small></section>`
 }
-gate()
 if(location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('./sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})
 
 function fixedPay(m){
- let list=db.fixed||{}
+ if(db.useModel){let r=projection(m);if(r)return {amount:r.wage,net:false}} let list=db.fixed||{}
  return list[previous(list,m)]
 }
 function salaryForm(m){
@@ -158,7 +157,7 @@ function salaryForm(m){
 function saveFixed(){
  if(!(Number(val('fixed'))>0)||!$('#fixed').checkValidity())return alert('Bitte einen positiven Monatsbetrag mit höchstens zwei Nachkommastellen eingeben.')
  let m=page===0?month(today()):month(date)
- ;(db.fixed??={})[m]={amount:Number(val('fixed')),net:val('unit')==='net'}
+ db.useModel=false; (db.fixed??={})[m]={amount:Number(val('fixed')),net:val('unit')==='net'}
  localStorage.setItem('shift-show-pay','yes')
  save()
 }
@@ -174,13 +173,13 @@ function monthlyProgress(d,now){
 function wageCard(){
  let d=today(),m=month(d),pay=fixedPay(m)
  let title=new Date(d).toLocaleDateString('de-DE',{month:'long',year:'numeric',timeZone:'UTC'})
- return `<details class=wages data-period="${m}" ${localStorage.getItem('shift-show-pay')==='yes'?'open':''} ontoggle="localStorage.setItem('shift-show-pay',this.open?'yes':'no');tickPay()">
+ return `<details class=wages data-amount="${+pay?.amount||0}" data-period="${m}" ${localStorage.getItem('shift-show-pay')==='yes'?'open':''} ontoggle="localStorage.setItem('shift-show-pay',this.open?'yes':'no');tickPay()">
  <summary>Verdienst · ${title}</summary>
  ${pay?`<div class=balance><small>● Live · bisher anteilig ${pay.net?'netto':'brutto'}</small><strong id=earned>${euro(pay.amount*monthlyProgress(d,Date.now()))}</strong>
  <progress id=paybar max="1" value="${monthlyProgress(d,Date.now())}" aria-label="Monatsfortschritt"></progress>
  <div>Monatsende · <b>${euro(pay.amount)}</b></div></div>
  <small>Gleichmäßig über den ganzen Monat verteilt, auch bei Urlaub, Krankheit und an freien Tagen. Ohne variable Zuschläge.</small>
- <details><summary>Festgehalt ändern</summary>${salaryForm(m)}</details>`:salaryForm(m)}
+ ${outlook(m)}<details><summary>Festgehalt ändern</summary>${salaryForm(m)}</details>`:salaryForm(m)}
  </details>`
 }
 function tickPay(){
@@ -190,7 +189,7 @@ function tickPay(){
  if(card.dataset.period!==month(d)){card.outerHTML=wageCard();return}
  if(!$('#earned'))return
  let part=monthlyProgress(d,Date.now())
- $('#earned').textContent=euro(fixedPay(month(d)).amount*part)
+ $('#earned').textContent=euro(+card.dataset.amount*part)
  $('#paybar').value=part
 }
 setInterval(tickPay,1000)

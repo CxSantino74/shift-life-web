@@ -58,3 +58,22 @@ label,small{font-size:1rem}input,select{min-height:52px}summary{padding:13px 0}
 .balance small{color:#d8fff3;margin:0}.balance strong{display:block;font-size:1.9rem}
 .balance progress{accent-color:#58d9ad;height:12px}
 #counter{font-weight:650;color:var(--blue)}
+.outlook{background:linear-gradient(145deg,#08363b,#105957);color:white;box-shadow:0 6px 20px #02282b1a}
+.outlook strong{font-size:clamp(1.6rem,7vw,2.1rem);letter-spacing:-.04em}
+.outlook small,.outlook summary{color:#c1efe5}
+.outlook .row{font-size:.96rem;flex-wrap:wrap;margin:7px 0}
+.wages .outlook{margin:12px -6px;padding:15px}
+.split{display:flex;gap:3px;overflow:hidden;border-radius:20px;margin:15px 0;height:10px}
+.split i{border-radius:8px}
+.balance,.outlook{font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:no-preference){
+ .day,button{transition:transform .18s ease,box-shadow .2s ease}
+ .day.pick{animation:mark .28s ease-out}
+ .sky,.training,details[open]>.balance,.outlook{animation:arrive .32s ease-out}
+ .split{transform-origin:left;animation:draw .58s ease-out}
+ .land i{animation:rise .75s ease-out}
+ @keyframes mark{from{transform:scale(.88)}}
+ @keyframes arrive{from{transform:translateY(7px);opacity:.5}}
+ @keyframes draw{from{transform:scaleX(.12)}}
+ @keyframes rise{from{transform:translateY(24px);opacity:.3}}
+}
