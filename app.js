@@ -45,11 +45,11 @@ function active(){
 function next(){
  for(let i=0;i<3660;i++){let d=add(today(),i);if(work(d)&&bounds(d,kind(d))[0]>Date.now())return d}
 }
-const tabs=['Heute','Kalender','Apple Health','Mein Lohn','Dieter','Einstellungen']
+const tabs=['Heute','Tag bearbeiten','Apple Health','Mein Lohn','Dieter','Einstellungen']
 function go(i){
  if(!db)return
  page=i;$('header button').hidden=false
- nav.innerHTML=i?'<button onclick="go(0)">← Zurück zu Heute</button>':''
+ nav.innerHTML=i?'<button onclick="go(0)">← Zum Kalender</button>':''
  main.innerHTML=(i?'<h1>'+tabs[i]+'</h1>':'')+[home,calendar,health,money,dieter,settings][i]()
  scrollTo(0,0)
 }
@@ -62,25 +62,34 @@ const icons=[
 function tile(k,title,hint,action){
  return `<button class="tile t${k}" onclick="${action}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[k]}</svg><span>${title}<small>${hint}</small></span><b aria-hidden="true">›</b></button>`
 }
+const shorts=['Früh','Spät','Nacht','Frei','Urlaub','Krank','Betr.']
+function monthView(i){
+ let title=new Date(date).toLocaleDateString('de-DE',{month:'long',year:'numeric',timeZone:'UTC'})
+ let t=today()
+ return `<section class=monthbox><div class=row><button aria-label="Voriger Monat" onclick="date=first(add(first(date),-1));go(${i})">‹</button><strong>${title}</strong><button aria-label="Nächster Monat" onclick="date=first(add(first(date),32));go(${i})">›</button></div>
+ <div class=grid>${['Mo','Di','Mi','Do','Fr','Sa','So'].map(s=>'<small>'+s+'</small>').join('')}${'<i></i>'.repeat((new Date(first(date)).getUTCDay()+6)%7)}${days(date).map(z=>`<button class="day s${kind(z)} ${z===date?'pick':''} ${z===t?'now':''}" aria-pressed="${z===date}" aria-label="${de(z)} ${names[kind(z)]} ${holiday(z)}" onclick="date='${z}';go(${i})">${+z.slice(-2)}<sup>${holiday(z)?'★':entry(z).note?'•':''}</sup><span>${shorts[kind(z)]}</span></button>`).join('')}</div>
+ <div class="row key"><small>★ Feiertag · • Termin</small><button onclick="date=today();go(${i})">Heute</button></div></section>`
+}
 function home(){
- let d=today(),n=next(),a=active(),k=kind(a||d),note=Object.keys(db.days).filter(z=>z>=d&&entry(z).note).sort()[0]
- let title=a&&a!==d?'Nachtschicht':names[k]
- let when=a?'Noch bis '+times[k].slice(8,13)+' Uhr':times[k]||holiday(d)||'Heute keine neue Schicht'
- let nextDay=n===d?'Heute':n===add(d,1)?'Morgen':n?de(n):''
- return `<article class="sky ${k===2?'night':''}">
- <div class=land aria-hidden=true><i></i></div>
- <div class=strip>${new Date(d).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})}</div>
- <h1>${title}</h1><strong>${when}</strong>
- <div class=next>Nächste Schicht<br><b>${n?nextDay+' · '+names[kind(n)]+' um '+times[kind(n)].slice(0,5):'Keine geplant'}</b></div></article>
- ${note?`<section><b>${de(note)}</b> · ${esc(entry(note).note)}</section>`:''}
- ${tile(0,'Kalender','Schichten, Urlaub und Termine','date=today();go(1)')}
- ${tile(1,'Mein Lohn',db.pays?.[month(d)]?.net?'Netto ansehen oder PDF öffnen':'PDF öffnen und Lohn prüfen','date=today();go(3)')}
+ let d=date,k=kind(d),prev=kind(add(d,-1)),x=entry(d)
+ let title=new Date(d).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})
+ return `${monthView(0)}
+ <article class="sky ${k===2?'night':''}">
+ <div class=land aria-hidden=true><i></i></div><div class=strip>${title}</div>
+ <h1>${names[k]}</h1><strong>${times[k]||'Kein Schichtbeginn'}</strong>
+ ${prev===2?'<div>Nacht vom Vortag bis 05:00 Uhr</div>':''}
+ ${holiday(d)?'<div>★ '+holiday(d)+'</div>':''}
+ ${x.note?'<p>'+esc(x.note)+'</p>':''}</article>
+ <section class=training><h2>Training · ${d===today()?'Heute':de(d)}</h2>${advice(d)}<small>Nach Schichtplan · ohne Schlafdaten der Watch</small></section>
+ <button class="primary edit" onclick="go(1);$('#status').scrollIntoView({block:'center'})">Termin, Urlaub oder Krankheit</button>
+ <details class=extras><summary>Mehr · Lohn, Apple Health und Dieter</summary>
+ ${tile(1,'Mein Lohn','PDF öffnen und Lohn prüfen','go(3)')}
  ${tile(2,'Apple Health','Watch nicht verbunden','go(2)')}
- ${tile(3,'Dieter fragen','Freie Tage und Training','go(4)')}`
+ ${tile(3,'Dieter fragen','Freie Tage und Training','go(4)')}</details>`
 }
 function calendar(){
  let y=date.slice(0,4),x=entry(date),used=Object.keys(db.days).filter(z=>z.startsWith(y)&&kind(z)===4&&base(z)<3).length
- return `<section><div class=row><button onclick="date=first(add(first(date),-1));go(1)">‹</button><strong>${new Date(date).toLocaleDateString('de-DE',{month:'long',year:'numeric',timeZone:'UTC'})}</strong><button onclick="date=first(add(first(date),32));go(1)">›</button></div><div class=grid>${['Mo','Di','Mi','Do','Fr','Sa','So'].map(s=>'<small>'+s+'</small>').join('')}${'<i></i>'.repeat((new Date(first(date)).getUTCDay()+6)%7)}${days(date).map(z=>`<button class="${z===date?'pick':''}" aria-label="${de(z)} ${names[kind(z)]}" onclick="date='${z}';go(1)">${+z.slice(-2)}<small>${dot(kind(z))}${holiday(z)?'★':entry(z).note?'•':''}</small></button>`).join('')}</div><small>${names.map((s,k)=>dot(k)+s).join(' ')} · ★ NRW-Feiertag</small></section>
+ return `${monthView(1)}
  <section>${field('Datum','date',date,'date','onchange="if(this.value){date=this.value;go(1)}"')}<h2>${label(date)}</h2>${holiday(date)}<label>Status<select id=status>${[0,4,5,6].map(k=>`<option value="${k}" ${x.k===k?'selected':''}>${k?names[k]:'Plan · '+names[base(date)]}</option>`).join('')}</select></label>${field('Termin mit Uhrzeit oder Notiz','note',x.note)}${button('Tag speichern','recordDay()')}</section>
  <section><details id="planner"><summary>Urlaub optimieren</summary><h2>Urlaubsplaner ${y}</h2>${used} Tage verplant · ${db.leave[y]!=null?db.leave[y]-used+' übrig':'Anspruch offen'}${field('Jahresanspruch in Tagen','quota',db.leave[y],'number')}${field('Von','from',date,'date')}${field('Bis','until',y+'-12-31','date')}${field('Höchstens so viele Urlaubstage','budget',6,'number')}${button('Anspruch speichern & berechnen','plan('+used+')')}<div id=ideas></div><small>Gezählt werden Schichtstarttage. Nachtdienst vom Vortag kann bis 05 Uhr dauern. Kranktage unterbrechen die Vorschläge. Feiertage bleiben Arbeitstage.</small></details></section>`
 }
@@ -102,8 +111,15 @@ async function plan(used){
 }
 function health(){}
 function advice(d){
- let x=entry(d)
- return x.k===5?'Heute Erholung einplanen.':+x.sleep>0&&+x.sleep<6?'Kurze Nacht gemeldet. Plane heute höchstens lockere Bewegung.':kind(d)===2?'Vor der Nacht passt ein kurzer Spaziergang.':work(d)?'Wenn du dich fit fühlst, probiere 15 Minuten Mobilität.':'Wenn du erholt bist, passt heute eine Kraft-Einheit.'
+ let k=kind(d)
+ if(k===5)return 'Ruhetag. Erholung geht vor.'
+ if(+entry(d).sleep>0&&+entry(d).sleep<6)return 'Wenig Schlaf eingetragen. Wenn es dir gut geht, nur locker spazieren.'
+ if(kind(add(d,-1))===2)return 'Nach dem Nachtdienst zuerst schlafen. Später bei guter Erholung 10 Minuten locker gehen.'
+ if(k===0)return 'Nach Feierabend ab 13 Uhr · 15 Minuten locker gehen und 5 Minuten dehnen.'
+ if(k===1)return 'Vormittags vor dem Dienst · 20 Minuten Kraft. Zwei lockere Runden mit je 8 Kniebeugen, 8 Wandliegestützen und 8 Hüftbrücken. Pausen nach Bedarf.'
+ if(k===2)return 'Vor der ersten Nacht · 15 Minuten entspannt spazieren. Zeit für Ruhe vor 21 Uhr lassen.'
+ if(kind(add(d,1))===0)return 'Vor dem Frühdienst · 20 Minuten lockeres Radfahren am Vormittag. Abends früh zur Ruhe kommen.'
+ return cycle(d)%2?'Bei guter Erholung · 25 Minuten Kraft. Drei lockere Runden mit je 8 Kniebeugen, 8 Wandliegestützen und 8 Hüftbrücken. Nach Bedarf pausieren.':'Bei guter Erholung · 30 Minuten gehen oder Rad fahren, so locker, dass du dabei reden kannst.'
 }
 const euro=n=>n.toLocaleString('de-DE',{style:'currency',currency:'EUR'}),rate=d=>db.rates[previous(db.rates,month(d))],regular=d=>days(d).filter(work).filter(z=>{let [a,b]=bounds(z,kind(z));return b-a===28800000})
 function gross(d){return rate(d)?euro(regular(d).length*8*rate(d)):'Stundenlohn fehlt'}
@@ -128,7 +144,7 @@ function reply(i){
  $('#answer').textContent=[de(d)+' · '+names[kind(d)]+' '+(times[kind(d)]||''),work(z)||kind(z)===5?'Kein freier Tag gefunden':de(z)+' · '+names[kind(z)]+(kind(add(z,-1))===2?' ab 05 Uhr':''),advice(d)][i]
 }
 function settings(){
- return `<section>Version 3 · Erste Frühschicht · ${de(db.anchor)}<p>Europe/Berlin · NRW</p>${button('Jetzt sperren','location.reload()')}</section><section><h2>Datenschutz</h2>${privacy}${button('Verschlüsselte Sicherung speichern',"download('ShiftLife-'+today()+'.json',snapshot)")}<small>Zum Einlesen zuerst sperren, dann „Sicherung wiederherstellen“ wählen. Datei und Passwort getrennt aufbewahren.</small></section>`
+ return `<section>Version 4 · Erste Frühschicht · ${de(db.anchor)}<p>Europe/Berlin · NRW</p>${button('Jetzt sperren','location.reload()')}</section><section><h2>Datenschutz</h2>${privacy}${button('Verschlüsselte Sicherung speichern',"download('ShiftLife-'+today()+'.json',snapshot)")}<small>Zum Einlesen zuerst sperren, dann „Sicherung wiederherstellen“ wählen. Datei und Passwort getrennt aufbewahren.</small></section>`
 }
 gate()
 if(location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('./sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})

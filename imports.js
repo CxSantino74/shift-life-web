@@ -92,14 +92,13 @@ money=function(){
  ${history.length?`<details><summary>Gespeicherte Monate</summary>${history.map(k=>`<button data-m="${esc(k)}" onclick="date=this.dataset.m+'-01';go(3)">${esc(k)}</button>`).join(' ')}</details>`:''}</section>
  ${oldMoney().replace('<label>Stundenlohn',`<details><summary>${since?euro(rate(date))+' je Stunde seit '+esc(since):'Stundenlohn einmal einrichten'}</summary><label>Stundenlohn`).replace('für diesen Monat','ab diesem Monat').replace('Monatswert speichern</button>','Ab diesem Monat speichern</button></details>')}`
 }
-let lastMinute=berlin(Date.now()).slice(0,16)
+let currentDay=today()
 function refreshToday(){
- let now=berlin(Date.now()).slice(0,16)
- if(db&&page===0&&now!==lastMinute&&!document.hidden){
- let y=scrollY
- go(0);scrollTo(0,y)
+ let t=today()
+ if(!document.hidden&&t!==currentDay){
+ if(page===0&&date===currentDay){date=t;if(db)go(0)}
+ currentDay=t
  }
- lastMinute=now
 }
 document.addEventListener('visibilitychange',refreshToday)
-setInterval(()=>{if(!document.hidden)refreshToday()},10000)
+setInterval(refreshToday,30000)
