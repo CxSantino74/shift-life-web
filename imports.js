@@ -1,7 +1,7 @@
-let pending={}
+let pending={},payFile
 const originalGo=go
 go=function(i){
- job?.terminate();choices=[];pending={}
+ job?.terminate();choices=[];pending={};payFile=null
  originalGo(i)
 }
 const previous=(map,d)=>Object.keys(map).filter(k=>k<=d).sort().pop()
@@ -31,7 +31,7 @@ function resetReview(){
 }
 function readHealth(file){
  let out=resetReview()
- job=new Worker('./watch.js?v=10')
+ job=new Worker('./watch.js?v=11')
  out.innerHTML='<section>Export wird gelesen …</section>'
  out.scrollIntoView({block:'center'})
  job.onerror=()=>out.textContent='Export nicht lesbar. Bitte erneut online öffnen und die Health-XML auswählen.'
@@ -171,11 +171,11 @@ async function scan(file){
  let text=file?await pdfText(file):val('copy')
  if(!out.isConnected)return
  if(/Lohnsteuerbescheinigung/i.test(text)){out.textContent='Jahresbescheinigung erkannt. Für den Zähler bitte eine Monatsabrechnung wählen.';return}
- pending=extract(text);$('#copy').value=''
+ payFile=file;pending=extract(text);$('#copy').value=''
  out.innerHTML=`<h2>Bitte mit dem Original prüfen</h2><small>Alle Vorschläge sind unsicher. Mehrdeutige oder fehlende Werte bleiben leer. Netto und Überweisung können abweichen.</small>${field('Abrechnungsmonat','period',pending.period,'month')}${Object.entries(labels).map(([k,t])=>field(t+' (€)',k,pending[k],'number','step="0.01"')).join('')}${button('Geprüfte Werte übernehmen','acceptPay()')}`
  }catch{out.textContent='PDF nicht lesbar. Bitte den Text aus dem Dokument oder über iPhone-Livetext einfügen.'}
 }
-function acceptPay(){
+async function acceptPay(){
  let m=val('period'),x={}
  if(!/^20\d\d-(0[1-9]|1[012])$/.test(m))return alert('Monat prüfen.')
  for(let k in labels)if(val(k)){
@@ -184,6 +184,7 @@ function acceptPay(){
  }
  if(!Object.keys(x).length)return alert('Kein Betrag erkannt. Bitte einen Wert ergänzen.')
  if(db.pays?.[m]&&!confirm('Gespeicherte Abrechnung für diesen Monat ersetzen?'))return
+ if(payFile&&!await archiveFiles([payFile],false))return
  learn(m,x);(db.pays??={})[m]=x;date=m+'-01';save()
 }
 function useHour(){db.rates[month(date)]=db.pays[month(date)].hour;save()}
@@ -195,7 +196,7 @@ function paySummary(m){
 }
 money=function(){
  let m=month(date),since=previous(db.rates,m),history=Object.keys(db.pays||{}).sort().reverse()
- return `${db.profile?field('Monat ansehen','viewPeriod',m,'month','onchange="if(this.value){date=this.value+\'-01\';go(3)}"'):''}${paySummary(m)}${outlook(m)}${historyCard()}<section><h2>Festgehalt · ${esc(m)}</h2>${salaryForm(m)}</section><section><h2>Deine Lohnabrechnung</h2><small>Nur auf diesem Gerät. Die App speichert ausschließlich bestätigte Zahlen und den Monat.</small><label class="picker">Lohnabrechnung als PDF öffnen<input type=file accept="application/pdf" onchange="if(this.files.length)scan(this.files[0])"></label>
+ return `${db.profile?field('Monat ansehen','viewPeriod',m,'month','onchange="if(this.value){date=this.value+\'-01\';go(3)}"'):''}${paySummary(m)}${outlook(m)}${historyCard()}<section><h2>Festgehalt · ${esc(m)}</h2>${salaryForm(m)}</section><section><h2>Deine Lohnabrechnung</h2><small>Nur auf diesem Gerät. Beim Übernehmen werden die Werte und das PDF im lokalen Archiv gespeichert.</small><label class="picker">Lohnabrechnung als PDF öffnen<input type=file accept="application/pdf" onchange="if(this.files.length)scan(this.files[0])"></label>
  <details><summary>Foto, Scan oder kopierter Text</summary>Beim Foto auf dem iPhone mit „Livetext“ den Abrechnungstext kopieren und hier einsetzen.<textarea id=copy spellcheck=false autocorrect=off aria-label="Abrechnungstext"></textarea>${button('Text auswerten','scan()')}</details><div id=payReview role=status></div>
  ${history.length?`<details><summary>Gespeicherte Monate</summary>${history.map(k=>`<button data-m="${esc(k)}" onclick="date=this.dataset.m+'-01';go(3)">${esc(k)}</button>`).join(' ')}</details>`:''}</section>
  <details><summary>Optionaler Stundenlohnvergleich</summary>${oldMoney().replace('<label>Stundenlohn',`<details><summary>${since?euro(rate(date))+' je Stunde seit '+esc(since):'Stundenlohn einmal einrichten'}</summary><label>Stundenlohn`).replace('für diesen Monat','ab diesem Monat').replace('Monatswert speichern</button>','Ab diesem Monat speichern</button></details>')}</details>`

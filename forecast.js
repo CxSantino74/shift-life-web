@@ -1,39 +1,3 @@
-function profileInput(){
- return `<details class="extras loadProfile"><summary>Privates Profil laden</summary>
- <p>${db?'Dein App-Passwort, Termine und Gesundheitswerte bleiben erhalten.':'Dein Schichtstart ist in der Datei enthalten.'}</p>
- <label class=picker>1 · Netto-Profil auswählen<input id=privateFile type=file onchange="$('#fileStatus').textContent=this.files[0]?.name||'Noch keine Datei gewählt'"></label>
- <small id=fileStatus role=status>Noch keine Datei gewählt</small>
- ${field('2 · Schlüssel aus dem Chat einfügen','transfer','','password','autocomplete="off" autocapitalize="none" spellcheck="false"')}
- <button onclick="let t=$('#transfer');t.type=t.type==='password'?'text':'password';this.textContent=t.type==='text'?'Schlüssel ausblenden':'Schlüssel anzeigen'">Schlüssel anzeigen</button>
- ${db?'':field('3 · Eigenes App-Passwort (mindestens 12 Zeichen)','newPass','','password')+field('App-Passwort wiederholen','repeatPass','','password')}
- <button class="importButton" onclick="loadPersonal($('#privateFile').files[0])">Profil übernehmen</button><p role=alert id=importError></p></details>`
-}
-async function loadPersonal(file){
- let error=$('#importError')
- if(!file){error.textContent='Wähle zuerst die Datei Netto-Profil.json aus der Dateien-App.';return}
- let code=val('transfer').replace(/\s/g,'')
- if(!code){error.textContent='Füge den Schlüssel aus dem Chat in Schritt 2 ein.';return}
- let pass=!db?val('newPass'):''
- if(!db&&(snapshot||pass.length<12||pass!==val('repeatPass'))){error.textContent='Bitte zweimal dasselbe neue App-Passwort mit mindestens 12 Zeichen eingeben.';return}
- let phase='Datei nicht lesbar. Wähle die heruntergeladene Netto-Profil.json.'
- try{
- if(file.size>500000)throw Error()
- let [v,s,iv,c]=JSON.parse(await file.text())
- if(v!==1||!c)throw Error()
- phase='Die Datei passt nicht zum Schlüssel. Bitte den Schlüssel aus dem Chat erneut kopieren und einfügen.'
- let k=await derive(code,raw(s))
- let obj=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw(iv)},k,raw(c))))
- phase='Das ist keine Profildatei. Für eine Sicherung bitte „Sicherung wiederherstellen“ wählen.'
- if(!error.isConnected)return
- if(v!==1||obj.type!=='shift-profile'||iso(Date.parse(obj.anchor))!==obj.anchor||!obj.profile?.samples||!obj.profile.table||!obj.profile.tax||!obj.profile.payments)throw Error()
- if(!confirm('Persönlichen Schichtstart, Lohnprofil und Zahlungshistorie übernehmen? Die Tarifprognose ersetzt die bisherige Anzeige des Festlohns. Eigene Belege bleiben erhalten.'))return
- if(!db){salt=rand(16);key=await derive(pass,salt);db={days:{},rates:{},leave:{}}}
- if(db.profile){obj.profile.samples={...obj.profile.samples,...db.profile.samples};obj.profile.payments={...obj.profile.payments,...db.profile.payments}}
- db.profile=obj.profile;db.anchor=obj.anchor;db.pays={...obj.pays,...db.pays};db.useModel=true
- date=today();page=0;localStorage.setItem('shift-show-pay','yes');await save()
- if($('.wages'))alert('Profil geladen. Deine Werte findest du unter Verdienst.')
- }catch{error.textContent=phase}
-}
 const cents=n=>Math.round(n*100)/100
 function projection(m){
  const p=db.profile
@@ -96,7 +60,7 @@ function learn(m,x){
  for(let k in bonusTitles)if(x[k])sample[k]=x[k]
  p.samples[m]=sample;db.useModel=true
 }
-gate()
+
 function taxAt(m){
  let t=db.profile?.tax||{}
  return t[previous(t,m)]

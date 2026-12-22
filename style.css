@@ -86,3 +86,6 @@ label,small{font-size:1rem}input,select{min-height:52px}summary{padding:13px 0}
 .loadProfile{margin:0 0 10px}.loadProfile summary{padding:9px 0}
 #fileStatus{overflow-wrap:anywhere}#importError{font-weight:600}
 .importButton{width:100%;margin:12px 0;background:#00695c;color:white;padding:15px}
+.remind{padding:10px 0;display:grid;gap:6px;color:var(--blue)}
+.remind button{font-size:1rem}
+.remind details{color:var(--ink);font-size:1rem}

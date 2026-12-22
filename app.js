@@ -1,42 +1,13 @@
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav'),today=()=>berlin(Date.now()).slice(0,10),de=d=>d.split('-').reverse().join('.'),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
-let db,key,salt,page=0,date=today(),snapshot=localStorage.getItem('shiftlife1')
+let db,key,salt,page=0,date=today()
 const enc=new TextEncoder(),rand=n=>crypto.getRandomValues(new Uint8Array(n)),raw=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0)),pack=a=>btoa(Array.from(a,x=>String.fromCharCode(x)).join(''))
 async function derive(p,s){
  let k=await crypto.subtle.importKey('raw',enc.encode(p),'PBKDF2',false,['deriveKey'])
  return crypto.subtle.deriveKey({name:'PBKDF2',salt:s,iterations:600000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
 }
-async function save(){
- try{
- let iv=rand(12),bytes=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(db)))
- if(localStorage.getItem('shiftlife1')!==snapshot)throw Error()
- let data=JSON.stringify([1,pack(salt),pack(iv),pack(new Uint8Array(bytes))])
- localStorage.setItem('shiftlife1',data);snapshot=data;go(page)
- }catch{alert('Speichern fehlgeschlagen. Speicher oder zweiten Tab prüfen und neu laden.');location.reload()}
-}
 const field=(label,id,value='',type='text',attrs='')=>`<label>${label}<input id="${id}" type="${type}" value="${esc(value)}" ${attrs}></label>`,val=id=>$('#'+id).value,button=(title,fn)=>`<button class=primary onclick="${fn}">${title}</button>`
-const privacy='Deine Eingaben bleiben verschlüsselt in diesem Browser. Keine automatische Synchronisierung, Analyse oder KI-Übertragung. Der Webhost erhält technische Abrufdaten wie IP-Adressen. Andere Seiten desselben Hosts können den Browserspeicher erreichen. Nur vertrauenswürdige Geräte nutzen, nach Gebrauch sperren und regelmäßig sichern. Beim Löschen der Websitedaten gehen Einträge verloren.'
-function gate(){
- nav.innerHTML='';$('header button').hidden=true
- main.innerHTML=`<article><small>SHIFT LIFE</small><h1>${snapshot?'Willkommen zurück':'Dein Schichtplan'}</h1>${snapshot?'Mit deinem Passwort öffnen.':'Einmal einrichten. Danach läuft der Plan automatisch.'}</article>${snapshot?'':profileInput()}<section>${snapshot?'':field('Erste Frühschicht nach vier freien Tagen','anchor','','date')}${field(snapshot?'Passwort':'Neues lokales Passwort · mindestens 12 Zeichen','pw','','password')}${snapshot?'':field('Passwort wiederholen','again','','password')}${button(snapshot?'Entsperren':'Lokal einrichten','unlock()')}<small>Kein Konto. Ohne Passwort ist keine Wiederherstellung möglich.</small></section><section><details><summary>Sicherung wiederherstellen</summary>Oben das Passwort der Sicherung eingeben und hier die Datei wählen.<input type=file onchange="if(this.files.length)unlock(this.files[0])"></details><details><summary>Datenschutz</summary><small>${privacy}</small></details></section>`
-}
-async function unlock(file){
- try{
- let p=val('pw'),data=file?await file.text():snapshot
- if(data){
- let [v,s,i,c]=JSON.parse(data);if(v!==1)throw Error()
- let a=raw(s),k=await derive(p,a),obj=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw(i)},k,raw(c))))
- if(!obj.days||iso(Date.parse(obj.anchor))!==obj.anchor||!obj.rates||!obj.leave)throw Error()
- if(file&&snapshot&&!confirm('Alle lokalen Daten durch diese Sicherung ersetzen?'))return
- salt=a;key=k;db=obj
- }else{
- if(p.length<12||p!==val('again')||!val('anchor'))return alert('Datum und zwei gleiche Passwörter mit mindestens 12 Zeichen eingeben.')
- salt=rand(16);key=await derive(p,salt);db={anchor:val('anchor'),days:{},rates:{},leave:{}}
- }
- await save()
- }catch{alert('Passwort oder Sicherung ungültig. Bitte prüfen.')}
-}
-function download(name,data){
- let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+function download(name,data,type='application/octet-stream'){
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 const colors=['#b3ed94','#ff7878','#80bfff','#ffe474','#ff9bd5','#d7c3ef','#62cacc'],entry=d=>db.days[d]||{},kind=d=>entry(d).k||base(d),work=d=>kind(d)<3,dot=k=>`<i class=dot style="--c:${colors[k]}"></i>`,label=d=>dot(kind(d))+names[kind(d)]+' '+(times[kind(d)]||''),month=d=>d.slice(0,7),first=d=>month(d)+'-01',days=d=>Array.from({length:new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7),0)).getUTCDate()},(_,i)=>add(first(d),i))
 function active(){
@@ -73,7 +44,7 @@ function monthView(i){
 function home(){
  let d=date,k=kind(d),prev=kind(add(d,-1)),x=entry(d)
  let title=new Date(d).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})
- return `${db.profile?.regular?'':profileInput()}${monthView(0)}
+ return `${monthView(0)}
  <article class="sky ${k===2?'night':''}">
  <div class=land aria-hidden=true><i></i></div><div class=strip>${title}</div>
  <h1>${names[k]}</h1><strong>${times[k]||'Kein Schichtbeginn'}</strong>
@@ -81,7 +52,7 @@ function home(){
  ${holiday(d)?'<div>★ '+holiday(d)+'</div>':''}
  ${x.note?'<p>'+esc(x.note)+'</p>':''}</article>
  ${wageCard()}
- <section class=training><h2>Training · ${d===today()?'Heute':de(d)}</h2>${advice(d)}<small>${x.sleep?'Schlaf · '+esc(x.sleep)+' h · '+(+x.sleep<6?'Erholung empfohlen':'Plan nach Schicht'):'Nach Schichtplan · keine Schlafdaten'}${x.steps?' · '+esc(x.steps)+' Schritte':''}${x.pulse?' · Ruhepuls '+esc(x.pulse)+' bpm':''}</small></section>
+ <section class=training><h2>Training · ${d===today()?'Heute':de(d)}</h2>${advice(d)}${trainingBox(d)}<small>${x.sleep?'Schlaf · '+esc(x.sleep)+' h · '+(+x.sleep<6?'Erholung empfohlen':'Plan nach Schicht'):'Nach Schichtplan · keine Schlafdaten'}${x.steps?' · '+esc(x.steps)+' Schritte':''}${x.pulse?' · Ruhepuls '+esc(x.pulse)+' bpm':''}</small></section>
  <button class="primary edit" onclick="go(1);$('#status').scrollIntoView({block:'center'})">Termin, Urlaub oder Krankheit</button>
  <details class=extras><summary>Mehr · Lohn, Apple Health und Dieter</summary>
  ${tile(1,'Mein Lohn','PDF öffnen und Lohn prüfen','go(3)')}
@@ -138,9 +109,6 @@ function reply(i){
  let d=val('ask');if(!d)return
  let z=d;for(let j=0;j<366&&(work(z)||kind(z)===5);j++)z=add(z,1)
  $('#answer').textContent=[de(d)+' · '+names[kind(d)]+' '+(times[kind(d)]||''),work(z)||kind(z)===5?'Kein freier Tag gefunden':de(z)+' · '+names[kind(z)]+(kind(add(z,-1))===2?' ab 05 Uhr':''),advice(d)][i]
-}
-function settings(){
- return `${profileInput()}<section>Version 10 · Erste Frühschicht · ${de(db.anchor)}<p>Europe/Berlin · NRW</p>${button('Jetzt sperren','location.reload()')}</section><section><h2>Datenschutz</h2>${privacy}${button('Verschlüsselte Sicherung speichern',"download('ShiftLife-'+today()+'.json',snapshot)")}<small>Zum Einlesen zuerst sperren, dann „Sicherung wiederherstellen“ wählen. Datei und Passwort getrennt aufbewahren.</small></section>`
 }
 if(location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('./sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})
 
