@@ -52,7 +52,7 @@ function home(){
  ${holiday(d)?'<div>★ '+holiday(d)+'</div>':''}
  ${x.note?'<p>'+esc(x.note)+'</p>':''}</article>
  ${wageCard()}
- <section class=training><h2>Training · ${d===today()?'Heute':de(d)}</h2>${advice(d)}${trainingBox(d)}<small>${x.sleep?'Schlaf · '+esc(x.sleep)+' h · '+(+x.sleep<6?'Erholung empfohlen':'Plan nach Schicht'):'Nach Schichtplan · keine Schlafdaten'}${x.steps?' · '+esc(x.steps)+' Schritte':''}${x.pulse?' · Ruhepuls '+esc(x.pulse)+' bpm':''}</small></section>
+ <section class=training><h2>Fitness · ${d===today()?'Heute':de(d)}</h2>${advice(d)}${fitnessPanel(d)}${trainingBox(d)}<small>${x.sleep?'Schlaf · '+esc(x.sleep)+' h · '+(+x.sleep<6?'Erholung empfohlen':'Plan nach Schicht'):'Nach Schichtplan · keine Schlafdaten'}${x.steps?' · '+esc(x.steps)+' Schritte':''}${x.pulse?' · Ruhepuls '+esc(x.pulse)+' bpm':''}</small></section>
  <button class="primary edit" onclick="go(1);$('#status').scrollIntoView({block:'center'})">Termin, Urlaub oder Krankheit</button>
  <details class=extras><summary>Mehr · Lohn, Apple Health und Dieter</summary>
  ${tile(1,'Mein Lohn','PDF öffnen und Lohn prüfen','go(3)')}

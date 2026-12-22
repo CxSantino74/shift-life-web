@@ -33,23 +33,45 @@ function projection(m){
  return {period:m,holidays,base,shift,wage,ref,lines,total:cents(wage+lines.reduce((a,x)=>a+x.value,0)),excluded,tax:p.tax[previous(p.tax,m)]||'offen'}
 }
 const bonusTitles={night:'Nacht',sunday:'Sonntag',holiday:'Feiertag',bath:'Badezulage'}
-function festive(y){
+// Feiertagsmodul 2026. Nur geplante Stunden am Feiertag selbst.
+// § 3b Abs. 1, 2 EStG, R 3b Abs. 2 LStR und ` 1 Abs. 1 Nr. 1 SvEV.
+function holidayModel(y){
  let line=y.lines.find(l=>l.id==='holiday'),q=netModel(y.period).ratio
+ let bath=y.lines.find(l=>l.id==='bath').value
+ let base=(y.wage+bath)/(db.profile.hours*4.35)
+ let free=0,svFree=0,high=0
+ for(let [d,n] of Object.entries(y.holidays)){
+ let rate=['12-25','12-26','05-01'].includes(d.slice(5))?1.5:1.25
+ if(rate===1.5)high+=n
+ free+=n*Math.min(line.unit,rate*Math.min(50,base))
+ svFree+=n*Math.min(line.unit,rate*Math.min(25,base))
+ }
+ let taxed=cents(line.value-free),liable=cents(free-svFree),contribution=cents(liable*0.214)
+ let net=q?cents(free-contribution+taxed*q):null
+ return {base,free:cents(free),liable,contribution,taxed,net,high,total:q?cents((y.total-line.value)*q+net):null}
+}
+function festive(y){
+ let line=y.lines.find(l=>l.id==='holiday')
  if(!line.n)return ''
  let dates=Object.entries(y.holidays).map(([z,h])=>de(z).slice(0,6)+' · '+h+' h').join('   /   ')
- let included=q?cents(line.value*q):null
+ let f=holidayModel(y)
  return `<aside class=fest><b>★ Feiertage im Plan · ${line.n} h</b>
  <div>${dates}</div>
- <strong>${line.unit?(included?'≈ '+euro(included)+' netto ':'')+'('+euro(line.value)+' brutto)':'Satz fehlt'}</strong>
- <small>${line.unit?'Im Prognosebetrag enthalten · '+euro(line.unit)+' je Stunde brutto':'Kein Zuschlag angesetzt'}</small>
- ${q&&line.unit?`<details><summary>Was bleibt davon netto?</summary>Die Schätzung verwendet deine bisherige Nettoquote (Median) auch für diese Stunden. Bliebe der gesamte Feiertagszuschlag ohne Abzüge, ergäben sich rechnerisch ${euro((y.total-line.value)*q+line.value)} netto im Monat. Das ist ein Vergleich, keine Zusage. Steuerfreiheit, Sozialabgaben und Auszahlungsmonat hängen von der Abrechnung ab.</details>`:''}</aside>`
+ <strong>${line.unit?(f.net!=null?'≈ '+euro(f.net)+' netto ':'')+'('+euro(line.value)+' brutto)':'Satz fehlt'}</strong>
+ <small>${line.unit?'Bereits eingerechnet · '+euro(line.unit)+' Zuschlag je Stunde':'Kein Zuschlag angesetzt'}</small>
+ ${line.unit?`<details><summary>Steuer und Sozialabgaben</summary>
+ <p>${f.high?f.high+' h mit 150 % Steuergrenze. ':''}${line.n>f.high?(line.n-f.high)+' h mit 125 % Steuergrenze. ':''}Nur für tatsächlich geleistete Arbeit und einen gesonderten Zuschlag. Der normale Lohn bleibt steuerpflichtig.</p>
+ <p>Geschätzter Grundlohn ${euro(f.base)}/h aus Festlohn inkl. Schichtzulage und angenommener laufender Badezulage, geteilt durch 4,35 × Wochenstunden.</p>
+ <p>Lohnsteuerfrei bis ${euro(f.free)}. Darüber ${euro(f.taxed)}. Grundlohn für die Steuer maximal 50 €/h, für die Sozialversicherung 25 €/h.</p>
+ <p>Vom steuerfreien Teil bleiben ${euro(f.liable)} beitragspflichtig. Beispielhaft 21,4 % Arbeitnehmeranteil ergeben ca. ${euro(f.contribution)} Abzüge. Beitragsgrenzen, Abrechnungszeitpunkt und tatsächliche Lohnbestandteile können abweichen.</p>
+ <a href="https://www.gesetze-im-internet.de/estg/__3b.html" target="_blank" rel="noreferrer">§ 3b EStG</a> · <a href="https://www.gesetze-im-internet.de/svev/__1.html" target="_blank" rel="noreferrer">§ 1 SvEV</a></details>`:''}</aside>`
 }
 function outlook(m,compact=false){
  let y=projection(m),p=db.profile
  if(!y)return ''
  let hour=y.base/(p.hours*52/12)
  return `<section class=outlook>${compact?festive(y):''}<small>${esc(p.company)} · ${esc(p.role)} · ${m>=p.end?'Endstufe':'vor Endstufe'} · StKl. ${esc(y.tax)}</small>
- ${compact?'':`<h2>Netto-Prognose · ${esc(m)}</h2>${amountPair(netModel(m).ratio?cents(y.total*netModel(m).ratio):null,y.total)}${festive(y)}`}
+ ${compact?'':`<h2>Netto-Prognose · ${esc(m)}</h2>${amountPair(holidayModel(y).total,y.total)}${festive(y)}`}
  <div class=split>${[{value:y.wage},...y.lines].map((x,i)=>`<i style="flex:${x.value};background:${['#139c91','#a388eb','#f6ac54','#ef7281','#70b8ea'][i]}"></i>`).join('')}</div>
  <div class=row>Brutto inkl. Schichtzulage <b>${euro(y.wage)}</b></div><div class=row>Zuschläge brutto <b>+ ${euro(y.total-y.wage)}</b></div>
  <details><summary>Zuschläge und Berechnung</summary>${netDetails(m)}
@@ -103,12 +125,12 @@ function monthAmounts(m,pay){
  if(actual.net>0||actual.gross>0)return {...actual,label:actual.net?actual.source:'Abrechnung',estimated:false}
  let projectionValue=db.useModel?projection(m):null
  let gross=projectionValue?.total??(pay?.net?null:pay?.amount)
- let net=pay?.net?pay.amount:gross&&model.ratio?cents(gross*model.ratio):null
+ let net=projectionValue?holidayModel(projectionValue).total:pay?.net?pay.amount:gross&&model.ratio?cents(gross*model.ratio):null
  return {net,gross,label:pay?.net?'Eigene Nettoangabe':'Schätzung',estimated:!pay?.net}
 }
 function netDetails(m){
  let {n,ratio}=netModel(m)
- return n?`<small>Netto geschätzt mit ${(ratio*100).toFixed(1).replace('.',',')} % vom Brutto · Median aus ${n} Beleg${n===1?'':'en'} der gleichen Steuerklasse. Einmalzahlungen sind ausgeschlossen. Keine exakte Steuerberechnung.</small>`:'<small>Für diese Steuerklasse fehlt ein vergleichbarer Beleg ohne Sonderzahlungen. Bitte das aktualisierte Profil oder eine reguläre Abrechnung laden.</small>'
+ return n?`<small>Für den Restbetrag nach Abzug steuerfreier Feiertagszuschläge rechnen wir mit ${(ratio*100).toFixed(1).replace('.',',')} % · Median aus ${n} Beleg${n===1?'':'en'} der gleichen Steuerklasse. Einmalzahlungen sind ausgeschlossen. Keine exakte Steuerberechnung.</small>`:'<small>Für diese Steuerklasse fehlt ein vergleichbarer Beleg ohne Sonderzahlungen. Bitte das aktualisierte Profil oder eine reguläre Abrechnung laden.</small>'
 }
 
 function widgetPanel(){
